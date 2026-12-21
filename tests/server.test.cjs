@@ -21,8 +21,8 @@ test('a página pública leva ao aplicativo e o prontuário exige sessão',async
   assert.match(landing.text,/href=["']\/app["']/);
   assert.match(landing.text,/href=["']\/app\?demo=1["']/);
   assert.doesNotMatch(landing.text, /rel="stylesheet"|<script[^>]+src=|<img[^>]+src="(?!data:)/);
-  assert.match(landing.text, /<style>[\s\S]*\.archive/);
-  assert.equal([...landing.text.matchAll(/<details class="record" name="archive-record"/g)].length,3);
+  assert.match(landing.text, /class="hero-photo" src="data:image\/jpeg;base64,\/9j\//);
+  assert.match(landing.text, /Seus exames estão <em>espalhados/);
   const script = landing.text.match(/<script>([\s\S]*?)<\/script>/)[1];
   const hash = require('node:crypto').createHash('sha256').update(script).digest('base64');
   assert.ok(landing.headers['Content-Security-Policy'].includes("'sha256-"+hash+"'"));
