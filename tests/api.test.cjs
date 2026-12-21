@@ -193,3 +193,57 @@ test('prévia e salvamento conferem o titular cadastral e o conteúdo real',asyn
   assert.equal((await request(api,'POST','/api/files/'+fid+'/review',{},b)).status,404);
   assert.deepEqual((await request(api,'POST','/api/files/'+fid+'/review',{},session)).json.review,preview.json.review);
 });
+
+test('aceite do titular persiste por anexo e preserva o parecer na reanálise', async t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'elo-aceite-'));
+  const dbPath=path.join(dir,'elo.db');
+  let api=createApi({dbPath});
+  t.after(()=>{api.close();fs.rmSync(dir,{recursive:true,force:true});});
+  const owner=(await request(api,'POST','/api/register',first)).session;
+  const other=(await request(api,'POST','/api/register',second)).session;
+  const report={...file,base64:Buffer.from('Paciente: '+first.name+'\nHemoglobina: 13,8 g/dL').toString('base64')};
+  const saved=(await request(api,'POST','/api/records',{...record,attachments:[file,file,report]},owner)).json.record;
+  const [pending,sibling,compatible]=saved.attachments;
+  const accept=(id,session)=>request(api,'POST','/api/files/'+id+'/accept',undefined,session);
+  assert.equal(pending.review.status,'review');
+  assert.equal(compatible.review.status,'compatible');
+  assert.equal(pending.acceptance,null);
+  assert.equal((await accept(pending.id)).status,401);
+  assert.equal((await accept(pending.id,other)).status,404);
+  assert.equal((await accept(compatible.id,owner)).status,409);
+  const results=await Promise.all([accept(pending.id,owner),accept(pending.id,owner)]);
+  assert.deepEqual(results.map(r=>r.status),[200,200]);
+  const {acceptance}=results[0].json;
+  assert.equal(acceptance.acceptedBy,first.name);
+  assert.equal(new Date(acceptance.acceptedAt).toISOString(),acceptance.acceptedAt);
+  assert.deepEqual(results[1].json,{acceptance});
+  api.close();
+  api=createApi({dbPath});
+  assert.deepEqual((await accept(pending.id,owner)).json,{acceptance});
+  const rechecked=await request(api,'POST','/api/files/'+pending.id+'/review',undefined,owner);
+  assert.deepEqual(rechecked.json.review,pending.review);
+  const [updated]=(await request(api,'GET','/api/records',undefined,owner)).json.records;
+  assert.deepEqual(updated.attachments,[{...pending,acceptance},sibling,compatible]);
+});
+
+test('documento de outro tipo ou exame legado divergente não recebe aceite', async t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'elo-aceite-legado-'));
+  const dbPath=path.join(dir,'elo.db');
+  let api=createApi({dbPath});
+  t.after(()=>{api.close();fs.rmSync(dir,{recursive:true,force:true});});
+  const owner=(await request(api,'POST','/api/register',first)).session;
+  const mismatch={...file,base64:Buffer.from('Paciente: Mariana Oliveira\nHemoglobina: 13,8 g/dL').toString('base64')};
+  const saved=(await request(api,'POST','/api/records',{...record,type:'note',attachments:[mismatch]},owner)).json.record;
+  const target='/api/files/'+saved.attachments[0].id+'/accept';
+  assert.equal((await request(api,'POST',target,undefined,owner)).status,404);
+  api.close();
+  const db=new (require('node:sqlite').DatabaseSync)(dbPath);
+  db.exec('DROP TABLE exam_acceptances');
+  db.prepare("UPDATE records SET type='exam' WHERE id=?").run(saved.id);
+  db.close();
+  api=createApi({dbPath});
+  assert.equal((await request(api,'POST',target,undefined,owner)).status,409);
+  const [retained]=(await request(api,'GET','/api/records',undefined,owner)).json.records;
+  assert.equal(retained.attachments[0].review.status,'mismatch');
+  assert.equal(retained.attachments[0].acceptance,null);
+});

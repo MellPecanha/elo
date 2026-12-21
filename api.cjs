@@ -60,7 +60,7 @@ function decodeAttachment(item) {
   }
   return {id:randomUUID(),name,mime,bytes,text:text.slice(0,50000)};
 }
-function createApi({dbPath}) {
+function createApi({dbPath, shareOrigin=''}) {
   if(dbPath!==':memory:'){
     fs.mkdirSync(path.dirname(dbPath),{recursive:true,mode:0o700});
     fs.closeSync(fs.openSync(dbPath,'a',0o600));
@@ -73,9 +73,15 @@ function createApi({dbPath}) {
     CREATE INDEX IF NOT EXISTS owner_records ON records(uid,date);
     CREATE TABLE IF NOT EXISTS files(id TEXT PRIMARY KEY,rid TEXT NOT NULL REFERENCES records(id) ON DELETE CASCADE,name TEXT NOT NULL,mime TEXT NOT NULL,bytes BLOB NOT NULL,text TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS record_files ON files(rid);
-    CREATE TABLE IF NOT EXISTS exam_readings(file_id TEXT PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE, method TEXT NOT NULL, complete INTEGER NOT NULL);`);
+    CREATE TABLE IF NOT EXISTS exam_readings(file_id TEXT PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE, method TEXT NOT NULL, complete INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS exam_acceptances(file_id TEXT PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE, accepted_at TEXT NOT NULL, accepted_by TEXT NOT NULL);`);
   if(!db.prepare('PRAGMA table_info(records)').all().some(col=>col.name==='revision'))
     db.exec('ALTER TABLE records ADD COLUMN revision INTEGER NOT NULL DEFAULT 1');
+  const shares = require('./shares.cjs').createShares(db);
+  function sendFile(res, file) {
+    res.writeHead(200,{'Content-Type':file.mime,'Content-Disposition':"attachment; filename*=UTF-8''"+encodeURIComponent(file.name).replace(/'/g,'%27'),'Content-Length':file.bytes.length});
+    return res.end(Buffer.from(file.bytes));
+  }
   const q=sql=>db.prepare(sql);
   const rate=new Map(); let hashing=0;
   function limit(key,max) {
@@ -131,10 +137,14 @@ function createApi({dbPath}) {
     const pending=q("SELECT f.id FROM files f JOIN records r ON r.id=f.rid LEFT JOIN exam_readings x ON x.file_id=f.id WHERE x.file_id IS NULL AND r.type='exam' AND r.uid=?"+filters).all(...args);
     for(const file of pending) await refreshReading(account.id,file.id);
     const rows=q('SELECT r.id,type,title,date,status,notes,revision FROM records r WHERE uid=?'+filters+' ORDER BY date DESC,r.rowid DESC').all(...args);
-    const files=q('SELECT f.id,rid,name,mime,length(bytes) AS size,text,x.method,x.complete FROM files f JOIN records r ON r.id=f.rid LEFT JOIN exam_readings x ON x.file_id=f.id WHERE r.uid=?'+filters+' ORDER BY f.rowid').all(...args);
+    const files=q(`SELECT f.id,rid,name,mime,length(bytes) AS size,text,x.method,x.complete,
+      a.accepted_at AS acceptedAt,a.accepted_by AS acceptedBy FROM files f JOIN records r ON r.id=f.rid
+      LEFT JOIN exam_readings x ON x.file_id=f.id LEFT JOIN exam_acceptances a ON a.file_id=f.id
+      WHERE r.uid=?`+filters+' ORDER BY f.rowid').all(...args);
     const map=new Map(rows.map(r=>[r.id,Object.assign(r,{attachments:[]})]));
-    for(const {rid,method,complete,...file} of files){
+    for(const {rid,method,complete,acceptedAt,acceptedBy,...file} of files){
       const record=map.get(rid);
+      file.acceptance=record.type==='exam' && acceptedAt ? {acceptedAt,acceptedBy} : null;
       if(record.type==='exam') file.review=decision({text:file.text,method:method||'unreadable',complete:!!complete},account.name);
       record.attachments.push(file);
     }
@@ -148,7 +158,14 @@ function createApi({dbPath}) {
       const p=req.url.split('?')[0], method=req.method;
       const origin=req.headers.origin;
       const scheme=req.socket?.encrypted?'https':'http';
-      if ((origin && origin!==scheme+'://'+req.headers.host) || req.headers['sec-fetch-site']==='cross-site') fail(403,'Origem não permitida.');
+      const publicRead = p==='/api/shared' && method==='POST';
+      if ((origin && origin!==scheme+'://'+req.headers.host && !(publicRead && origin===shareOrigin)) || req.headers['sec-fetch-site']==='cross-site') fail(403,'Origem não permitida.');
+      if(publicRead) {
+        const input=await body(req,1024);
+        const shared=shares.read(input.token);
+        if(Object.hasOwn(input,'file')) return sendFile(res,shares.file(shared,input.file));
+        return reply(200,{expires:shared.expires,clinical:shared.clinical,habits:shared.habits});
+      }
       if (method==='POST' && ['/api/register','/api/login'].includes(p)) {
         const register=p==='/api/register';
         const d=await body(req,8192), cpf=cpfDigits(d.cpf), password=d.password;
@@ -184,6 +201,16 @@ function createApi({dbPath}) {
       const {token,account}=identity(req),uid=account.id;
       if(p==='/api/session'&&method==='GET')return reply(200,view(account));
       if(req.headers['x-elo-user']!==uid) fail(403,'A conta ativa mudou. Entre novamente.');
+      if(p==='/api/shares' && method==='GET') return reply(200,shares.options(uid));
+      if(p==='/api/shares' && method==='POST') {
+        const {id,token,expires}=shares.create(account,await body(req,256*1024));
+        return reply(201,{id,expires,url:shareOrigin+'/compartilhado#'+token});
+      }
+      const shareId=p.match(/^\/api\/shares\/([a-f0-9-]{36})$/);
+      if(shareId && method==='DELETE') {
+        shares.revoke(uid,shareId[1]);
+        return reply(200,{ok:true});
+      }
       if(p==='/api/logout'&&method==='POST'){
         q('DELETE FROM sessions WHERE token=?').run(token);res.setHeader('Set-Cookie',cookie(req,'',0));return reply(200,{ok:true});
       }
@@ -213,12 +240,34 @@ function createApi({dbPath}) {
         if(!reading)fail(404,'Anexo de exame não encontrado.');
         return reply(200,{review:decision(reading,account.name)});
       }
+      const accept=p.match(/^\/api\/files\/([a-f0-9-]{36})\/accept$/);
+      if(accept && method==='POST'){
+        const fileId=accept[1];
+        const lookup=q(`SELECT f.text,x.method,x.complete FROM files f JOIN records r ON r.id=f.rid
+          LEFT JOIN exam_readings x ON x.file_id=f.id WHERE f.id=? AND r.uid=? AND r.type='exam'`);
+        const existing=lookup.get(fileId,uid);
+        if(!existing)fail(404,'Anexo de exame não encontrado.');
+        if(!existing.method)await refreshReading(uid,fileId);
+        db.exec('BEGIN IMMEDIATE');
+        let acceptance;
+        try {
+          const reading=lookup.get(fileId,uid);
+          if(!reading)fail(404,'Anexo de exame não encontrado.');
+          if(!reading.method || decision(reading,account.name).status!=='review')
+            fail(409,'Somente exames que aguardam conferência podem receber o aceite.');
+          q(`INSERT INTO exam_acceptances(file_id,accepted_at,accepted_by) VALUES(?,?,?)
+            ON CONFLICT(file_id) DO NOTHING`).run(fileId,new Date().toISOString(),account.name);
+          acceptance=q('SELECT accepted_at AS acceptedAt,accepted_by AS acceptedBy FROM exam_acceptances WHERE file_id=?').get(fileId);
+          db.exec('COMMIT');
+        }catch(error){db.exec('ROLLBACK');throw error;}
+        return reply(200,{acceptance});
+      }
       if(p==='/api/records'&&method==='GET')return reply(200,{records:await records(account)});
       const m=p.match(/^\/api\/records\/([a-f0-9-]{36})$/), fid=p.match(/^\/api\/files\/([a-f0-9-]{36})$/);
       if(fid&&method==='GET'){
         const f=q('SELECT name,mime,bytes FROM files f JOIN records r ON r.id=f.rid WHERE f.id=? AND uid=?').get(fid[1],uid);
         if(!f)fail(404,'Anexo não encontrado.');
-        res.writeHead(200,{'Content-Type':f.mime,'Content-Disposition':"attachment; filename*=UTF-8''"+encodeURIComponent(f.name).replace(/'/g,'%27'),'Content-Length':f.bytes.length});return res.end(Buffer.from(f.bytes));
+        return sendFile(res,f);
       }
       if(m&&method==='DELETE'){
         const current=q('SELECT revision FROM records WHERE id=? AND uid=?').get(m[1],uid);
