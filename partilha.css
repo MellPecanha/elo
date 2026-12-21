@@ -1,0 +1,51 @@
+.sharing{max-width:850px;padding:clamp(18px,4vw,36px);background:var(--paper);border:1px solid var(--line);border-radius:18px;display:grid;gap:16px;overflow-wrap:anywhere}
+.sharing .back{color:var(--pine);font-size:15px;font-weight:600;width:fit-content}
+.sharing p{color:var(--muted);line-height:1.5}
+.sharing form,.sharing [data-result]:not(:empty),.sharing [data-active]:not(:empty){display:grid;gap:14px}
+.sharing [hidden],.sharing :empty:is([role=status],[data-result],[data-active]){display:none}
+.sharing fieldset{min-width:0;border:1px solid var(--line);border-radius:10px;padding:12px 16px}
+.sharing legend{padding:0 4px;font-weight:600}
+.sharing .choices{max-height:19rem;overflow:auto}
+.sharing .choices label{display:flex;align-items:baseline;gap:8px;padding:6px 0}
+.sharing .share-files{padding-left:24px}
+.sharing select,.sharing input[readonly]{min-height:46px;border:1px solid #a9b8aa;border-radius:12px;padding:8px 12px;font-size:16px;color:var(--ink);background:var(--paper)}
+.sharing select{margin-left:8px}
+.sharing input[readonly]{width:100%;display:block;margin-top:6px}
+.sharing button{justify-self:start}
+.sharing button:disabled{opacity:.6}
+.sharing [data-result]:not(:empty){background:#f1f5eb;padding:18px;border-radius:10px}
+.sharing .share-line{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.sharing .share-scope{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0;border:0}
+.share-scope legend{padding:0;margin-bottom:10px}
+.share-scope label{display:flex;align-items:baseline;gap:8px;padding:14px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.share-scope label:has(:checked){background:#f1f5eb;border-color:var(--pine)}
+.share-scope input,.sharing .choices input{accent-color:var(--pine)}
+.share-scope small{display:block;margin-top:5px;color:var(--muted);line-height:1.4}
+.sharing [data-custom]{display:grid;gap:14px}
+.sharing [data-custom][hidden]{display:none}
+.sharing [data-days]{margin:10px 0}
+.sharing .share-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));max-width:23rem;gap:3px;margin-top:12px;text-align:center;align-items:center}
+.share-calendar small,.share-calendar span{color:var(--muted);font-size:.84rem}
+.sharing .share-calendar button{width:100%;min-height:36px;border:1px solid var(--line);background:var(--paper);border-radius:7px}
+.sharing .share-calendar button[aria-pressed=true]{background:var(--pine);color:white;font-weight:650}
+@media(max-width:560px){.sharing .share-scope{grid-template-columns:1fr}}
+
+.shared-reader .top-inner{display:flex;justify-content:space-between;gap:12px}
+.reader-access{font-size:.84rem;color:var(--muted);display:inline-flex;align-items:center;gap:7px}
+.reader-access::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--pine)}
+.reader-nav{display:flex;width:fit-content;gap:3px;padding:4px;background:var(--paper);border:1px solid var(--line);border-radius:24px;margin-bottom:18px}
+.reader-nav button{border:0;background:transparent;color:var(--muted);font-size:.875rem;font-weight:550;border-radius:22px;min-height:36px;padding:6px 17px}
+.reader-nav button:hover{background:#f1f5eb}
+.reader-nav button[aria-pressed=true]{background:#e9efdf;color:var(--pine)}
+.shared-reader .cl-head small,.shared-reader .rv-panel-head small{color:var(--muted);font-size:.84rem}
+.shared-reader summary.cl-row{list-style:none}
+.shared-reader summary.cl-row::-webkit-details-marker{display:none}
+.shared-reader .cl-chevron{width:8px;height:8px;border:solid var(--muted);border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);margin-right:4px}
+.shared-reader details[open] .cl-chevron{transform:rotate(45deg)}
+.shared-reader .cl-entry .cl-detail{margin-bottom:12px}
+.shared-reader .cl-notes{max-width:75ch}
+.reader-files{display:flex;flex-wrap:wrap;gap:8px}
+.reader-files button{max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;text-align:left}
+.shared-reader div.cl-row:hover{background:transparent}
+.reader-habits .rv-table td:last-child{text-align:left}
+@media(max-width:730px){.reader-habits .rv-table td:last-child{position:static;padding:0}}

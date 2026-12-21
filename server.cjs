@@ -5,21 +5,33 @@ const {createHash} = require('node:crypto');
 const {createApi} = require('./api.cjs');
 
 const demoReports = new Set(['demo/01-titular-divergente.txt', 'demo/02-hemograma-lia.txt']);
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.txt': 'text/plain' };
-const files = new Set(['landing.html','landing.css','landing.js','index.html','gemeo.html','paciente.html','app.js','style.css','elo.svg','avatar.js','avatar.css','rotina.js','rotina.css','data.js','conta.js','conta.css','clinica.js','clinica.css','conversa.js','conversa.css']);
-function createApp({dbPath}) {
-  const api=createApi({dbPath});
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.txt': 'text/plain' };
+const files = new Set(['landing.html','landing.css','landing.js','index.html','gemeo.html','paciente.html','app.js','style.css','elo.svg','avatar.js','avatar.css','avatar-mulher.webp','avatar-homem.webp','avatar-crianca.webp','rotina.js','rotina.css','data.js','conta.js','conta.css','clinica.js','clinica.css','conversa.js','conversa.css','partilha.js','partilha.css','leitura.js','compartilhado.html']);
+const sharedPaths = new Set(['/compartilhado','/leitura.js','/partilha.css','/clinica.css','/rotina.css','/style.css','/elo.svg','/api/shared']);
+function createApp({dbPath, shareOrigin=process.env.ELO_SHARE_ORIGIN || ''}) {
+  let publicHost;
+  if (shareOrigin) {
+    const url = new URL(shareOrigin);
+    if (url.protocol !== 'https:' || url.username || url.password || url.pathname !== '/' || url.search || url.hash)
+      throw new Error('ELO_SHARE_ORIGIN deve conter a origem HTTPS do compartilhamento.');
+    publicHost = url.host;
+    shareOrigin = url.origin;
+  }
+  const api=createApi({dbPath,shareOrigin});
   const handler=(req,res)=>{
     res.setHeader('X-Content-Type-Options','nosniff');
     res.setHeader('Referrer-Policy','no-referrer');
     res.setHeader('X-Frame-Options','DENY');
     res.setHeader('Cache-Control','no-store');
-    if(!/^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(req.headers.host||'')) return res.writeHead(403).end();
     const pathname=req.url.split('?')[0];
+    const host=req.headers.host || '';
+    if(publicHost && host===publicHost) {
+      if(!sharedPaths.has(pathname)) return res.writeHead(404).end();
+    } else if(!/^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(host)) return res.writeHead(403).end();
     if(pathname.startsWith('/api/')) return api(req,res);
     const isLanding = ['/', '/index.html', '/landing.html'].includes(pathname);
-    if(pathname==='/app') res.setHeader('X-Elo-Features','exam-acceptance attachment-corrections');
-    const file = isLanding ? 'index.html' : pathname === '/app' ? 'paciente.html' : pathname.slice(1);
+    if(pathname==='/app') res.setHeader('X-Elo-Features','exam-acceptance history-sharing attachment-corrections full-history-sharing frontal-avatars');
+    const file = isLanding ? 'index.html' : pathname === '/app' ? 'paciente.html' : pathname === '/compartilhado' ? 'compartilhado.html' : pathname.slice(1);
     if(!['GET','HEAD'].includes(req.method)||!(files.has(file)||demoReports.has(file))) return res.writeHead(404).end();
     fs.readFile(path.join(__dirname,file),(err,bytes)=>{
       if(err)return res.writeHead(500).end();
