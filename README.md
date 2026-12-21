@@ -10,7 +10,7 @@ No macOS, abra **Abrir Elo.command**. O inicializador abre o navegador e mantém
 npm start
 ```
 
-Abra **http://127.0.0.1:4173** para conhecer o Elo. A área do paciente fica em **http://127.0.0.1:4173/app**. Em **Criar conta**, informe nome, CPF e uma senha com pelo menos dez caracteres. O CPF passa pela validação dos dígitos verificadores. O cadastro é autodeclarado. Use dados fictícios para testar.
+Abra **http://127.0.0.1:4173** para conhecer o Elo. A página de apresentação também pode ser aberta diretamente em [index.html](index.html). Se a porta já estiver ocupada por uma versão anterior, **Abrir Elo.command** abre a versão atual em outra porta livre. A área do paciente fica em **http://127.0.0.1:4173/app**. Em **Criar conta**, informe nome, CPF e uma senha com pelo menos dez caracteres. O CPF passa pela validação dos dígitos verificadores. O cadastro é autodeclarado. Use dados fictícios para testar.
 
 Na página inicial, selecione **Experimentar com dados fictícios** e clique em **Entrar** quando os campos estiverem preenchidos. Você também pode usar **Preencher login de teste** na tela de login. O Elo prepara uma conta de teste com CPF e senha próprios, quatro semanas de hábitos e um prontuário fictício com documentos e pendências.
 

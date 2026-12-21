@@ -119,7 +119,10 @@
     brand.href='/';
     brand.setAttribute('aria-label','Elo, página inicial');
     document.querySelector('#nav').replaceChildren();
-    document.querySelector('#account').textContent='Área do paciente';
+    const about=document.createElement('a');
+    about.href='/';
+    about.textContent='Conheça o Elo';
+    document.querySelector('#account').replaceChildren(about);
   }
   function showDemoChoice(sessionOwner, startDemo) {
     authHeader();

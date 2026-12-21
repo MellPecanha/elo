@@ -1,7 +1,13 @@
 (() => {
+  const appBase = location.protocol === 'file:' ? 'http://127.0.0.1:4173' : '';
+  if (appBase) {
+    for (const link of document.querySelectorAll('a[href^="/app"]')) {
+      link.href = appBase + link.getAttribute('href');
+    }
+  }
   const legacyRoutes = new Set(['chat', 'clinical', 'overview', 'history', 'plan', 'profile']);
   if (legacyRoutes.has(location.hash.slice(1).split('/')[0])) {
-    location.replace('/app' + location.hash);
+    location.replace(appBase + '/app' + location.hash);
     return;
   }
 

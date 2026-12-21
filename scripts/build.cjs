@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
 const read = name => fs.readFileSync(path.join(root, name), 'utf8');
-let document = read('index.html');
+let document = read('paciente.html');
 const icon = 'data:image/svg+xml;base64,' + Buffer.from(read('elo.svg')).toString('base64');
 document = document.replaceAll('elo.svg', icon);
 document = document.replace(/<link rel="stylesheet" href="([^"]+)">/g, (_, file) => '<style>\n'+read(file)+'\n</style>');

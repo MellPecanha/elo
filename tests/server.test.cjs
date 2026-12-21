@@ -29,7 +29,10 @@ test('a página pública leva ao aplicativo e o prontuário exige sessão',async
   assert.equal(illustration.headers['Content-Type'],'image/webp');
   const index=await get('/app');
   assert.equal((await get('/app?demo=1')).text,index.text);
-  assert.equal((await get('/index.html')).text,index.text);
+  assert.equal((await get('/index.html')).text,landing.text);
+  assert.equal((await get('/landing.html')).text,landing.text);
+  assert.match(landing.text,/O Elo reúne seus exames, medicamentos e cirurgias/);
+  assert.doesNotMatch(landing.text,/id="record-dialog"/);
   assert.equal(index.status,200);
   assert.equal(index.headers['Cache-Control'],'no-store');
   const assets=[...index.text.matchAll(/(?:src|href)="([^"#]+\.(?:css|js|svg))"/g)].map(m=>m[1]);

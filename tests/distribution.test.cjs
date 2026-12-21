@@ -7,7 +7,7 @@ const root = path.resolve(__dirname, '..');
 
 test('a edição portátil contém a versão atual de todos os scripts, estilos e imagens', () => {
   const portable = fs.readFileSync(path.join(root, 'dist/Elo.html'), 'utf8');
-  const entry = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const entry = fs.readFileSync(path.join(root, 'paciente.html'), 'utf8');
   for (const match of entry.matchAll(/(?:href|src)="([^"#]+\.(?:js|css))"/g)) {
     const source = fs.readFileSync(path.join(root, match[1]), 'utf8');
     assert.ok(portable.includes(source), match[1]);
