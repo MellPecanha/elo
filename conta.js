@@ -178,6 +178,8 @@
         if(!form.isConnected) return;
         form.elements.cpf.value=credentials.cpf;
         form.elements.password.value=credentials.password;
+        main.querySelector('h1').textContent='Experimentar o Elo';
+        main.querySelector('.auth-intro').textContent='A conta fictícia está pronta. Selecione Entrar para explorar o prontuário de exemplo.';
         main.querySelector('.auth-demo-files').hidden=false;
         status.textContent='Dados de teste preenchidos. Clique em Entrar.';
       }catch(error){status.textContent=error.message;}

@@ -120,7 +120,9 @@ footer { border-top: 1px solid var(--rule); }
   .showcase-copy > p:last-child { max-width: 49ch; }
 }
 @media (max-width: 380px) {
-  nav a[href="#duvidas"] { display: none; }
+  nav { gap: 10px; }
+  nav a { font-size: 12px; }
+  .entry { gap: 4px; padding-inline: 10px; }
   .figure-label { font-size: 10px; }
   .example-head { gap: 7px; }
 }
