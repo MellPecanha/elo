@@ -23,6 +23,7 @@ Na página inicial, selecione **Experimentar com dados fictícios** e clique em 
 5. TXT e PDFs com camada de texto são lidos localmente. O Poppler pode ser indicado em `PDFTOTEXT_BIN`. No macOS, o servidor também pode usar Apple Vision para fotos e páginas digitalizadas, com as ferramentas de linha de comando do Xcode para compilar o leitor local. A conferência considera até 12 páginas e 50 mil caracteres. Quando a leitura é parcial ou indisponível, o arquivo segue para revisão e o original fica disponível. É possível escolher **Conferir novamente** no prontuário.
 6. Os anexos de exames já salvos são conferidos ao abrir o prontuário ou o assistente. Use **Sair** para encerrar a sessão e limpar a conversa em memória.
 7. Após salvar um laudo compatível, clique em **Comparar com meu exame anterior**. O Elo procura o mesmo indicador em laudos conferidos de datas anteriores. A comparação reconhece hemoglobina em g/dL, hematócrito em % e glicemia em mg/dL, distinguindo quando o laudo especifica jejum. A resposta mostra as datas registradas no prontuário, os valores e as duas fontes. Se faltar uma medida comparável, o assistente explica o que conseguiu localizar.
+8. Para rever um envio anterior, abra o registro no **Prontuário**. Em **Corrigir arquivo**, escolha **Substituir** ou **Remover** e selecione **Salvar registro**. **Cancelar** preserva os anexos anteriores. Em um exame, **Conferir novamente** repete a leitura do mesmo arquivo. **Retirar aceite** permite rever sua decisão e manter o documento.
 
 
 ## Armazenamento

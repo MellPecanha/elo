@@ -41,9 +41,13 @@
     if(file.acceptance){
       const {acceptedBy,acceptedAt}=file.acceptance;
       const when=new Date(acceptedAt).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});
-      return `<div class="cl-acceptance"><strong>Aceite pessoal registrado</strong><p>Aceito por ${html(acceptedBy)} em <time datetime="${html(acceptedAt)}">${html(when)}</time>.</p></div>`;
+      return `<div class="cl-acceptance"><strong>Aceite pessoal registrado</strong><p>Aceito por ${html(acceptedBy)} em <time datetime="${html(acceptedAt)}">${html(when)}</time>.</p>
+        <p>Ao retirar o aceite, o arquivo continua no prontuário.</p>
+        <button type="button" class="secondary" data-revoke="${index}" aria-label="Retirar aceite de ${html(file.name)}">Retirar aceite</button>
+        <p class="cl-error" role="alert"></p></div>`;
     }
     if(file.review?.status!=='review')return '';
+    if(!Object.hasOwn(file,'acceptance'))return '<p class="cl-acceptance">Para registrar seu aceite, execute “Abrir Elo.command” e abra o prontuário na nova aba.</p>';
     return `<details class="cl-acceptance"><summary>Aceitar documento</summary>
       <p>Confira o arquivo original. Ao confirmar, você declara que este documento é seu e que deseja mantê-lo no prontuário. A conferência automática continuará indicando revisão necessária.</p>
       <button type="button" class="primary" data-accept="${index}" aria-label="Confirmar aceite de ${html(file.name)}">Confirmar aceite</button>
@@ -117,6 +121,7 @@
         const id=toggle.dataset.open, r=records.find(item=>String(item.id)===id);
         if(el===toggle){opened=opened===id?null:id;showRows();Array.from(list.querySelectorAll('[data-open]')).find(b=>b.dataset.open===id)?.focus({preventScroll:true});}
         else if(el.hasAttribute('data-edit'))edit(r);
+        else if(el.hasAttribute('data-correct'))edit(r,Number(el.dataset.correct));
         else if(el.hasAttribute('data-delete')){
           el.closest('.cl-actions').hidden=true;
           const confirm=el.closest('.cl-detail').querySelector('.cl-confirm');
@@ -128,25 +133,26 @@
           try{await api(pathFor(r.id),{method:'DELETE',revision:r.revision});if(!page.isConnected)return;
             opened=null;announce('Registro excluído.');await reload();}
           catch(err){announce(err.message);confirm.querySelectorAll('button').forEach(b=>b.disabled=false);}
-        }else if(el.hasAttribute('data-accept')){
-          const att=r.attachments[Number(el.dataset.accept)];
+        }else if(el.hasAttribute('data-accept') || el.hasAttribute('data-revoke')){
+          const revoking=el.hasAttribute('data-revoke');
+          const att=r.attachments[Number(revoking?el.dataset.revoke:el.dataset.accept)];
           const error=el.parentElement.querySelector('[role=alert]');
           error.textContent='';
-          el.disabled=true;el.textContent='Registrando aceite…';
+          el.disabled=true;el.textContent=revoking?'Retirando aceite…':'Registrando aceite…';
           try{
-            await api('/files/'+encodeURIComponent(att.id)+'/accept',{method:'POST',body:{}});
+            await api('/files/'+encodeURIComponent(att.id)+'/accept',revoking?{method:'DELETE'}:{method:'POST',body:{}});
             if(!list.isConnected)return;
             if(opened===id)focusedFile=String(att.id);
-            announce('Aceite pessoal registrado.');await reload();
+            announce(revoking?'Aceite retirado.':'Aceite pessoal registrado.');await reload();
           }catch(err){
             error.textContent=err.message;
-            el.disabled=false;el.textContent='Confirmar aceite';
+            el.disabled=false;el.textContent=revoking?'Retirar aceite':'Confirmar aceite';
             if(el.isConnected)el.focus();
           }
         }else if(el.hasAttribute('data-recheck')){
           const att=r.attachments[Number(el.dataset.recheck)];
           el.disabled=true;el.textContent='Conferindo…';
-          try{await api('/files/'+encodeURIComponent(att.id)+'/review',{method:'POST',body:{}});if(page.isConnected)await reload();}
+          try{await api('/files/'+encodeURIComponent(att.id)+'/review',{method:'POST',body:{}});if(list.isConnected){focusedFile=String(att.id);await reload();}}
           catch(err){announce(err.message);el.disabled=false;el.textContent='Conferir novamente';}
         }else if(el.hasAttribute('data-download')){
           const att=r.attachments[Number(el.dataset.download)];
@@ -158,21 +164,22 @@
     function detail(r) {
       const compare=r.type==='exam' && r.attachments.some(a=>a.review?.status==='compatible');
       return `${compare?`<a class="primary cl-compare" href="#chat/comparar/${encodeURIComponent(r.id)}">Comparar com meu exame anterior</a>`:''}<h3>Anotações e origem</h3><p class="cl-notes">${html(r.notes || 'Nenhuma anotação informada.')}</p>
-        <h3>Documentos anexados</h3>${r.attachments.length?`<ul class="cl-files">${r.attachments.map((a,i)=>`<li data-file-id="${html(a.id)}" tabindex="-1" aria-label="${html(a.name)}"><div><strong>${html(a.name)}</strong><small>${fileSize(a.size)}</small>${r.type==='exam'?reviewPanel(a.review):''}${a.text ? `<details class="cl-transcript" ${String(a.id)===focusedFile?'open':''}><summary>Ler texto extraído</summary><p class="cl-notes">${html(a.text)}</p></details>` : '<small>Sem texto extraído. Consulte o arquivo original.</small>'}${r.type==='exam'?acceptancePanel(a,i):''}</div><button class="secondary" data-download="${i}" aria-label="Baixar ${html(a.name)}">${ui.icon('download',15)} Baixar</button>${r.type==='exam' && a.review?.status!=='compatible'?'<button type="button" class="cl-recheck" data-recheck="'+i+'">Conferir novamente</button>':''}</li>`).join('')}</ul>`:'<p>Nenhum anexo.</p>'}
+        <h3>Documentos anexados</h3>${r.attachments.length?`<ul class="cl-files">${r.attachments.map((a,i)=>`<li data-file-id="${html(a.id)}" tabindex="-1" aria-label="${html(a.name)}"><div><strong>${html(a.name)}</strong><small>${fileSize(a.size)}</small>${r.type==='exam'?reviewPanel(a.review):''}${a.text ? `<details class="cl-transcript" ${String(a.id)===focusedFile?'open':''}><summary>Ler texto extraído</summary><p class="cl-notes">${html(a.text)}</p></details>` : '<small>Sem texto extraído. Consulte o arquivo original.</small>'}${r.type==='exam'?acceptancePanel(a,i):''}</div><button class="secondary" data-download="${i}" aria-label="Baixar ${html(a.name)}">${ui.icon('download',15)} Baixar</button><button type="button" class="secondary" data-correct="${i}" aria-label="Corrigir ${html(a.name)}">Corrigir arquivo</button>${r.type==='exam'?'<button type="button" class="cl-recheck" data-recheck="'+i+'">Conferir novamente</button>':''}</li>`).join('')}</ul>`:'<p>Nenhum anexo.</p>'}
         <div class="cl-actions"><button class="secondary" data-edit>Editar registro</button><button class="cl-text" data-delete>Excluir registro</button></div><div class="cl-confirm" hidden><p>Excluir este registro e todos os anexos?</p><button class="secondary" data-cancel>Cancelar</button><button class="cl-danger" data-confirm>Confirmar exclusão</button></div>`;
     }
-    function edit(record) {
+    function edit(record,correctionIndex) {
       const original=record || {type:'exam',title:'',date:window.CareData.today(),status:'recorded',notes:'',attachments:[]};
-      let attachments=original.attachments.map(a=>({...a}));
+      const attachments=original.attachments.map(a=>({...a}));
+      let replacementTarget;
       page.innerHTML=`<div class="cl-head"><div><h2>${record?'Editar registro':'Novo registro clínico'}</h2><p>Identifique o evento e inclua os documentos relacionados.</p></div></div>
         <form class="cl-form"><fieldset class="cl-fields"><div class="cl-fields-row"><label>Categoria<select name="type">${options(categories,original.type)}</select></label><label>Data do evento<input type="date" name="date" value="${html(original.date)}" required></label><label>Situação<select name="status">${options(statuses,original.status)}</select></label></div>
         <label>Título<input name="title" required maxlength="180" placeholder="Ex. Hemograma de acompanhamento" value="${html(original.title)}"></label>
         <label>Anotações e origem <small class="cl-guidance">${html(guidance[original.type])}</small><textarea name="notes" maxlength="20000" rows="4">${html(original.notes)}</textarea></label>
-        <label>Adicionar documentos <small>PDF, PNG, JPEG ou TXT. Até 3 arquivos de 4 MiB cada. Nos exames, o Elo confere o nome cadastral e procura resultados no arquivo. Fotos e digitalizações dependem da leitura por OCR.</small><input type="file" name="files" multiple accept=".pdf,.png,.jpg,.jpeg,.txt"></label><div class="cl-attached" aria-live="polite"></div>
+        <label>Adicionar documentos <small>PDF, PNG, JPEG ou TXT. Até 3 arquivos de 4 MiB cada. Nos exames, o Elo confere o nome cadastral e procura resultados no arquivo. Fotos e digitalizações dependem da leitura por OCR.</small><input type="file" name="files" multiple accept=".pdf,.png,.jpg,.jpeg,.txt"></label><input type="file" name="replacement" accept=".pdf,.png,.jpg,.jpeg,.txt" hidden>
+        ${record?'<p class="cl-attachment-help">Para corrigir um anexo, escolha “Substituir” ou “Remover” e salve o registro.</p>':''}<div class="cl-attached" aria-live="polite"></div>
         <p class="cl-error" role="alert"></p><div class="cl-actions"><button class="primary" type="submit">Salvar registro</button><button class="secondary" type="button" data-back>Cancelar</button></div></fieldset></form>`;
       const form=page.querySelector('form'), fields=form.elements;
       const error=form.querySelector('.cl-error'), files=form.querySelector('.cl-attached');
-      fields.title.focus();
       fields.type.onchange=()=>{
         page.querySelector('.cl-guidance').textContent=guidance[fields.type.value];
         showFiles();if(fields.type.value==='exam')attachments.forEach(checkFile);
@@ -184,7 +191,7 @@
           const payload=a.file ? {name:a.name,mime:a.mime,base64:await fileData(a.file)} : {fileId:a.id};
           if(!form.isConnected || !attachments.includes(a))return;
           a.review=(await api('/exam-review',{method:'POST',body:payload})).review;
-        }catch(err){a.checkError=err.status===404?'Reinicie o servidor do Elo para habilitar a conferência.':err.message;}
+        }catch(err){a.checkError=err.message;}
         finally{
           a.checking=false;
           if(form.isConnected)showFiles();
@@ -193,22 +200,48 @@
       function showFiles(){
         const exam=fields.type.value==='exam';
         form.querySelector('[type=submit]').disabled=exam && attachments.some(a=>a.checking || a.checkError || a.review?.status==='mismatch');
-        files.innerHTML=attachments.length?`<ul class="cl-files">${attachments.map((a,i)=>`<li><div><strong>${html(a.name)}</strong><small>${fileSize(a.size)}</small>${exam ? (a.checking?'<p role="status">Conferindo nome e dados do exame…</p>':a.checkError?'<p class="cl-error" role="alert">'+html(a.checkError)+'</p><button type="button" class="secondary" data-review-retry="'+i+'">Tentar novamente</button>':reviewPanel(a.review)):''}${exam && a.review?.status==='review' && !a.acceptance?'<p class="cl-accept-hint">Depois de salvar, abra “Aceitar documento” para registrar que este exame é seu.</p>':''}${exam && a.review?.status==='mismatch'?'<p class="cl-error">Remova este anexo para salvar o registro.</p>':''}</div><button type="button" class="cl-text" data-remove="${i}" aria-label="Remover ${html(a.name)}">Remover</button></li>`).join('')}</ul>`:'';
+        files.innerHTML=attachments.length?`<ul class="cl-files">${attachments.map((a,i)=>`<li><div><strong>${html(a.name)}</strong><small>${fileSize(a.size)}</small>${exam ? (a.checking?'<p role="status">Conferindo nome e dados do exame…</p>':a.checkError?'<p class="cl-error" role="alert">'+html(a.checkError)+'</p><button type="button" class="secondary" data-review-retry="'+i+'">Tentar novamente</button>':reviewPanel(a.review)):''}${exam && a.review?.status==='review' && !a.acceptance?'<p class="cl-accept-hint">Depois de salvar, abra “Aceitar documento” para registrar que este exame é seu.</p>':''}${exam && a.review?.status==='mismatch'?'<p class="cl-error">Substitua ou remova este anexo para salvar o registro.</p>':''}</div><button type="button" class="secondary" data-replace="${i}" aria-label="Substituir ${html(a.name)}">Substituir</button><button type="button" class="cl-text" data-remove="${i}" aria-label="Remover ${html(a.name)}">Remover</button></li>`).join('')}</ul>`:'';
       }
-      files.onclick=e=>{const retry=e.target.closest('[data-review-retry]');if(retry){checkFile(attachments[Number(retry.dataset.reviewRetry)]);return;}const remove=e.target.closest('[data-remove]');if(remove){attachments.splice(Number(remove.dataset.remove),1);showFiles();fields.files.focus();}};
+      files.onclick=e=>{
+        const button=e.target.closest('button');
+        if(!button)return;
+        if(button.hasAttribute('data-review-retry'))checkFile(attachments[Number(button.dataset.reviewRetry)]);
+        if(button.hasAttribute('data-replace')){
+          replacementTarget=attachments[Number(button.dataset.replace)];
+          fields.replacement.click();
+        }
+        if(button.hasAttribute('data-remove')){
+          attachments.splice(Number(button.dataset.remove),1);
+          error.textContent='';showFiles();fields.files.focus();
+        }
+      };
       showFiles();if(fields.type.value==='exam')attachments.forEach(checkFile);
-      fields.files.onchange=()=>{
-        const selected=Array.from(fields.files.files);fields.files.value='';error.textContent='';
-        if(attachments.length+selected.length>3){error.textContent='Você pode anexar até três documentos por registro.';return;}
+      (files.querySelector(`[data-replace="${correctionIndex}"]`) || fields.title).focus();
+      function selectFiles(input,target){
+        const selected=Array.from(input.files);input.value='';
+        if(!selected.length)return;
+        error.textContent='';
+        if(!target && attachments.length+selected.length>3){error.textContent='Você pode anexar até três documentos por registro.';return;}
         const batch=[];
         for(const file of selected){
           const mime=types[file.name.split('.').pop().toLowerCase()];
           if(!mime || !file.size || file.size>4*1024*1024){error.textContent='Confira o formato e o tamanho de '+file.name+'. O arquivo deve ter conteúdo e até 4 MiB.';return;}
           batch.push({name:file.name,mime,size:file.size,file});
         }
-        attachments.push(...batch);showFiles();batch.forEach(checkFile);
+        if(target){
+          const index=attachments.indexOf(target);
+          if(index<0)return;
+          attachments.splice(index,1,batch[0]);
+        }else attachments.push(...batch);
+        showFiles();batch.forEach(checkFile);
+      }
+      fields.files.onchange=()=>selectFiles(fields.files);
+      fields.replacement.onchange=()=>selectFiles(fields.replacement,replacementTarget);
+      page.querySelector('[data-back]').onclick=()=>{
+        if(fromHome)history.replaceState(null,'','#clinical');
+        showList();
+        (page.querySelector(`[data-correct="${correctionIndex}"]`) || page.querySelector('[data-edit]') || page.querySelector('[data-new]')).focus();
       };
-      page.querySelector('[data-back]').onclick=()=>{if(fromHome)history.replaceState(null,'','#clinical');showList();(page.querySelector('[data-edit]')||page.querySelector('[data-new]')).focus();};
       form.onsubmit=async e=>{
         e.preventDefault();
         const fieldset=form.querySelector('fieldset');

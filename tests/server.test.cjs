@@ -36,7 +36,7 @@ test('a página pública leva ao aplicativo e o prontuário exige sessão',async
     assert.ok(twin.headers['Content-Security-Policy'].includes("'sha256-"+hash+"'"));
   }
   const index=await get('/app');
-  assert.equal(index.headers['X-Elo-Features'],'exam-acceptance');
+  assert.equal(index.headers['X-Elo-Features'],'exam-acceptance attachment-corrections');
   assert.equal((await get('/app?demo=1')).text,index.text);
   assert.equal((await get('/index.html')).text,landing.text);
   assert.equal((await get('/landing.html')).text,landing.text);

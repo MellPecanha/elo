@@ -31,7 +31,11 @@
     if(expected!==version) throw new Error('A sessão mudou. Abra o registro novamente.');
     if(!response.ok) {
       const details=await response.json().catch(()=>({}));
-      const error=new Error(details.error||'Não foi possível concluir a operação.');
+      const reviewRoute=path==='/exam-review' || /^\/files\/[^/]+\/(?:accept|review)$/.test(path);
+      const oldReviewServer=reviewRoute && response.status===404 && details.error==='Recurso não encontrado.';
+      const error=new Error(oldReviewServer
+        ? 'Esta versão do servidor não oferece essa ação. Abra “Abrir Elo.command” na pasta do projeto e continue na aba que ele abrir. Seu arquivo continua no prontuário.'
+        : details.error||'Não foi possível concluir a operação.');
       error.status=response.status;
       if(secure && (response.status===401 || response.status===403)) lock('A sessão mudou ou expirou. Entre novamente.');
       throw error;
