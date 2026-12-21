@@ -1,3 +1,7 @@
 .elo/
 node_modules/
 .DS_Store
+dist/hostgator/
+php/privado/vendor/
+php/privado/config.php
+php/privado/documentos/

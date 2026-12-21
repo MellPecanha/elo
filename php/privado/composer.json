@@ -1,0 +1,14 @@
+{
+  "name": "elo/api",
+  "description": "API do Elo para hospedagem compartilhada",
+  "type": "project",
+  "license": "proprietary",
+  "require": {
+    "php": ">=8.3",
+    "ext-mbstring": "*",
+    "ext-pdo_mysql": "*",
+    "smalot/pdfparser": "^2.11"
+  },
+  "autoload": { "psr-4": { "Elo\\": "src/" } },
+  "config": { "platform": { "php": "8.3.0" }, "optimize-autoloader": true }
+}
