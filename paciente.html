@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f6f0">
   <meta name="description" content="Acompanhe seus hábitos, conheça seu gêmeo digital e planeje pequenas ações para o dia.">
-  <title>Elo · Visão geral</title>
+  <title>Elo</title>
   <link rel="icon" href="elo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="avatar.css">
@@ -19,12 +19,14 @@
   <script defer src="data.js"></script>
   <script defer src="avatar.js"></script>
   <script defer src="rotina.js"></script>
+  <link rel="stylesheet" href="partilha.css">
+  <script defer src="partilha.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
   <a class="skip" href="#main">Pular para o conteúdo</a>
   <header class="top"><div class="top-inner">
-    <a href="#chat" class="brand" aria-label="Elo, assistente"><img src="elo.svg" width="36" height="36" alt=""><span>elo</span></a>
+    <a href="#chat" class="brand" aria-label="Elo, início"><img src="elo.svg" width="36" height="36" alt=""><span>elo</span></a>
     <nav aria-label="Navegação principal" id="nav"></nav>
     <div class="account" id="account"></div>
   </div></header>
@@ -32,5 +34,10 @@
   <noscript>Ative o JavaScript para abrir o seu painel.</noscript>
   <dialog id="record-dialog" aria-labelledby="record-title"></dialog>
   <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+  <template id="avatar-modelos">
+    <img data-model="mulher" src="avatar-mulher.webp" alt="Mulher">
+    <img data-model="homem" src="avatar-homem.webp" alt="Homem">
+    <img data-model="crianca" src="avatar-crianca.webp" alt="Criança">
+  </template>
 </body>
 </html>

@@ -73,30 +73,36 @@
   }
 
   function renderHistory(host, state) {
-    let period = 'all';
+    let period = 'all', shown = 10;
     const records = [...state.records].sort((a,b) => b.date.localeCompare(a.date));
     const filtered = () => records.filter(record => period === 'all' || record.date >= data().dayOffset(1 - Number(period)));
-    host.innerHTML = `<section class="rv-panel rv-report"><header class="rv-panel-head"><div><h2>Relatório periódico</h2><p>Médias dos dias com dados registrados.</p></div><div class="rv-report-actions"><label class="rv-inline"><span class="rv-sr">Período do relatório</span><select><option value="7">Últimos 7 dias</option><option value="28">Últimos 28 dias</option></select></label><button class="rv-btn" data-rv="print">Imprimir relatório</button></div></header><div class="rv-report-print">Elo · ${escape(state.profile.name)}${state.profile.demo ? ' · Dados de demonstração' : ''}</div><div data-rv="report-body" aria-live="polite"></div></section><section class="rv-panel"><header class="rv-panel-head"><div><h2>Registros diários</h2><p>Passos, sono, hidratação, pulso e humor ao longo do tempo.</p></div><button class="rv-btn rv-primary" data-rv="add">${icon('plus')}Novo registro</button></header>
+    host.innerHTML = `<section class="rv-panel rv-report"><header class="rv-panel-head"><div><h2>Relatório periódico</h2><p>Médias dos dias com dados registrados.</p></div><div class="rv-report-actions"><label class="rv-inline"><span class="rv-sr">Período do relatório</span><select><option value="7">Últimos 7 dias</option><option value="28">Últimos 28 dias</option></select></label>${window.EloAccount.online?'<a class="rv-btn" href="#history/compartilhar">Compartilhar histórico</a>':''}<button class="rv-btn" data-rv="print">Imprimir relatório</button></div></header><div class="rv-report-print">Elo · ${escape(state.profile.name)}${state.profile.demo ? ' · Dados de demonstração' : ''}</div><div data-rv="report-body" aria-live="polite"></div></section><section class="rv-panel"><header class="rv-panel-head"><div><h2>Registros diários</h2><p>Passos, sono, hidratação, pulso e humor ao longo do tempo.</p></div><button class="rv-btn rv-primary" data-rv="add">${icon('plus')}Novo registro</button></header>
       <div class="rv-toolbar"><label class="rv-inline">Período <select data-rv="period"><option value="all">Todo o histórico</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option></select></label><button class="rv-btn" data-rv="csv">${icon('down')}Exportar CSV</button></div>
-      <div data-rv="list"></div><div class="rv-count" aria-live="polite" data-rv="count"></div></section>`;
+      <div data-rv="list"></div><div class="rv-more"><span class="rv-count" aria-live="polite" data-rv="count"></span><button type="button" class="rv-btn" data-rv="more">Mostrar mais</button></div></section>`;
     renderReport(host.querySelector('.rv-report'), state);
     const list = host.querySelector('[data-rv=list]');
     function draw() {
       const rows = filtered();
-      host.querySelector('[data-rv=count]').textContent = rowCount(rows.length);
+      const count = host.querySelector('[data-rv=count]');
+      count.textContent = rows.length > shown ? shown + ' de ' + rowCount(rows.length) : rowCount(rows.length);
+      host.querySelector('[data-rv=more]').hidden = rows.length <= shown;
       host.querySelector('[data-rv=csv]').disabled = !rows.length;
       if (!rows.length) {
         list.innerHTML = empty('Nenhum registro neste período', 'Escolha outro período ou adicione seu primeiro registro.');
         return;
       }
-      list.innerHTML = `<div class="rv-table-wrap"><table class="rv-table"><caption class="rv-sr">Registros diários, ordenados do mais recente ao mais antigo</caption><thead><tr><th scope="col">Data</th><th scope="col">Passos</th><th scope="col">Sono</th><th scope="col">Água</th><th scope="col">Pulso</th><th scope="col">Humor</th><th scope="col"><span class="rv-sr">Ações</span></th></tr></thead><tbody>` + rows.map(r => {
+      list.innerHTML = `<div class="rv-table-wrap"><table class="rv-table"><caption class="rv-sr">Registros diários, ordenados do mais recente ao mais antigo</caption><thead><tr><th scope="col">Data</th><th scope="col">Passos</th><th scope="col">Sono</th><th scope="col">Água</th><th scope="col">Pulso</th><th scope="col">Humor</th><th scope="col"><span class="rv-sr">Ações</span></th></tr></thead><tbody>` + rows.slice(0,shown).map(r => {
         const date = dateObject(r.date);
         const label = dateFormat.format(date);
         return `<tr><th scope="row"><time datetime="${escape(r.date)}">${label}</time><small>${weekdayFormat.format(date)}</small></th><td data-label="Passos">${num.format(r.steps)}</td><td data-label="Sono">${displaySleep(r.sleep)}</td><td data-label="Água">${num.format(r.water)} L</td><td data-label="Pulso">${Number.isFinite(r.pulse) ? num.format(r.pulse) + ' bpm' : 'Sem dado'}</td><td data-label="Humor"><span class="rv-mood">${mood[r.mood]}</span></td><td><button class="rv-icon-btn" data-date="${escape(r.date)}" aria-label="Editar registro de ${label}" title="Editar registro">${icon('edit')}</button></td></tr>`;
       }).join('') + '</tbody></table></div>';
     }
     draw();
-    host.querySelector('[data-rv=period]').onchange = e => { period = e.target.value; draw(); };
+    host.querySelector('[data-rv=period]').onchange = e => { period = e.target.value; shown = 10; draw(); };
+    host.querySelector('[data-rv=more]').onclick = () => {
+      const first = shown; shown += 20; draw();
+      list.querySelectorAll('[data-date]')[first]?.focus({preventScroll:true});
+    };
     host.querySelector('[data-rv=add]').onclick = () => ui().openRecord();
     list.onclick = e => { const button = e.target.closest('[data-date]'); if (button) ui().openRecord(button.dataset.date); };
     host.querySelector('[data-rv=csv]').onclick = () => {
@@ -160,8 +166,8 @@
       <fieldset><legend>Metas diárias</legend><div class="rv-goals"><label>Passos<input type="number" name="goalSteps" value="${escape(p.goalSteps)}" required min="1" max="100000" step="1"></label>
       <label>Sono (horas)<input type="number" name="goalSleep" value="${escape(p.goalSleep)}" required min="0" max="24" step="any"></label>
       <label>Água (litros)<input type="number" name="goalWater" value="${escape(p.goalWater)}" required min="0" max="20" step="any"></label></div></fieldset><p class="rv-error" role="alert"></p><button class="rv-btn rv-primary">Salvar alterações</button></form></section>
-      <section class="rv-panel rv-data-panel"><header class="rv-panel-head"><div><h2>${p.demo ? 'Dados de demonstração' : 'Seus dados'}</h2><p>${p.demo ? 'Você está explorando o Elo com um histórico fictício.' : 'Seu histórico pessoal está ativo.'}</p></div></header>
-      <div class="rv-data-body"><p>${window.EloAccount?.online?'Os registros ficam vinculados à sua conta no servidor local.':'Os registros ficam neste navegador.'} Para guardar uma cópia das métricas, exporte o CSV na tela de histórico.</p>
+      <section class="rv-panel rv-data-panel"><header class="rv-panel-head"><div><h2>${p.demo ? 'Dados de demonstração' : 'Seus dados'}</h2><p>${p.demo ? 'Você está explorando o Elo com um histórico fictício.' : 'Onde ficam e como levar com você.'}</p></div></header>
+      <div class="rv-data-body"><p>${window.EloAccount?.online?'Os registros ficam vinculados à sua conta.':'Os registros ficam neste navegador.'} Para guardar uma cópia dos hábitos, exporte o CSV em <a href="#history">Registros</a>.</p>${window.EloAccount?.online?'<div class="rv-data-links"><a class="rv-btn" href="#clinical/compartilhar">Compartilhar histórico</a><a class="rv-btn" href="#clinical">Abrir prontuário</a></div>':''}
       ${p.demo ? `<details class="rv-reset"><summary class="rv-btn">Começar meu histórico ${icon('arrow')}</summary><div><h3>Iniciar um histórico vazio?</h3><p>Isso apaga os registros, as missões concluídas e os lembretes desta demonstração. Seu nome e as metas preenchidas serão usados no novo perfil.</p><button class="rv-btn rv-primary" data-rv="confirm">Confirmar e começar</button><button class="rv-btn" data-rv="cancel">Cancelar</button></div></details>` : ''}</div></section></div>`;
     const form = host.querySelector('form');
     const save = async fresh => {

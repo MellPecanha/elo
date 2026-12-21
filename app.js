@@ -3,9 +3,14 @@
   const D = window.CareData;
   const main = document.querySelector('#main');
   const dialog = document.querySelector('#record-dialog');
-  const names = { overview: 'Visão geral', history: 'Histórico', plan: 'Plano pessoal', profile: 'Perfil e metas', clinical:'Prontuário', chat:'Assistente' };
+  const names = { overview: 'Evolução', history: 'Registros', plan: 'Plano', profile: 'Perfil e metas', clinical:'Prontuário', chat:'Início' };
+  // Três telas de uma mesma área: o que mudou, os dados de cada dia e o que fazer.
+  const habitTabs = ['overview','history','plan'];
   const paths = {
-    clinical:'<path d="M4 5h6l2 2h8v13H4zM11 11v6m-3-3h6"/>', chat:'<path d="M4 4h16v12H9l-5 4zM8 8h8m-8 4h5"/>',
+    clinical:'<path d="M4 5h6l2 2h8v13H4zM11 11v6m-3-3h6"/>', chat:'<path d="m3 11 9-8 9 8M5.5 9v11h13V9M10 20v-6h4v6"/>',
+    exam:'<path d="M9 3h6M10 3v14a2 2 0 0 0 4 0V3M10 11h4"/>', surgery:'<rect x="4" y="4" width="16" height="16" rx="4.5"/><path d="M12 8v8m-4-4h8"/>',
+    medication:'<rect x="2.5" y="8" width="19" height="8" rx="4" transform="rotate(-45 12 12)"/><path d="m9 9 6 6"/>', consultation:'<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4M9 15l2 2 4-4"/>',
+    allergy:'<path d="M12 4 2.8 20h18.4zM12 10v4m0 3v.01"/>', note:'<path d="m4 16 12-12 4 4L8 20l-5 1zM14 6l4 4"/>', file:'<path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6m-6 4h4"/>',
     overview: '<rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/>',
     history: '<path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-5v6l4 2"/>',
     plan: '<rect x="5" y="4" width="14" height="17" rx="3"/><path d="M9 3h6v3H9zM8.5 11l1.5 1.5 3-3M9 16h6"/>',
@@ -15,7 +20,7 @@
     sleep: '<path d="M20.6 14.1A8.8 8.8 0 0 1 9.9 3.4a9 9 0 1 0 10.7 10.7Z"/>',
     water: '<path d="M12 2C10.3 5.5 4.5 11 4.5 15a7.5 7.5 0 1 0 15 0c0-4-5.8-9.5-7.5-13Z"/><path d="M8.4 15.4a3.8 3.8 0 0 0 3.4 3.5"/>',
     mood: '<circle cx="12" cy="12" r="9"/><path d="M8 14.4a4.4 4.4 0 0 0 8 0M8.5 9h.01m7 0h.01" stroke-width="2.2"/>',
-    plus: '<path d="M12 5v14M5 12h14"/>', down:'<path d="m6 9 6 6 6-6"/>', left:'<path d="m14.5 5-7 7 7 7"/>', right:'<path d="m9.5 5 7 7-7 7"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>', search:'<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>', upload:'<path d="M12 16V4m-5 5 5-5 5 5M4 16v4h16v-4"/>', down:'<path d="m6 9 6 6 6-6"/>', left:'<path d="m14.5 5-7 7 7 7"/>', right:'<path d="m9.5 5 7 7-7 7"/>',
     trend:'<path d="m3 16 6-6 4 3 7-8m-6 0h6v6"/>', chart:'<path d="M3 3v18h18M6 15l4-5 4 2 6-6"/>',
     activity:'<path d="M2 12h5l3-8 4 16 3-8h5"/>', sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19m0-14-1.5 1.5m-11 11L5 19"/>',
     close:'<path d="m6 6 12 12M6 18 18 6"/>', check:'<path d="m5 12 4 4L19 6"/>', arrow:'<path d="M4 12h15m-6-6 6 6-6 6"/>',
@@ -54,8 +59,11 @@
   function header(r,s) {
     const brand=document.querySelector('.brand');
     brand.href=window.EloAccount.online?'#chat':'#overview';
-    brand.setAttribute('aria-label',window.EloAccount.online?'Elo, assistente':'Elo, visão geral');
-    document.querySelector('#nav').innerHTML = (window.EloAccount.online?['chat','clinical','overview','history','plan']:['overview','history','plan']).map(k => `<a href="#${k}" ${r === k ? 'aria-current="page"':''}>${icon(k,16)}<span>${names[k]}</span></a>`).join('');
+    brand.setAttribute('aria-label',window.EloAccount.online?'Elo, início':'Elo, evolução dos hábitos');
+    const items=window.EloAccount.online
+      ? [['chat',names.chat,r==='chat'],['clinical',names.clinical,r==='clinical'],['overview','Hábitos',habitTabs.includes(r)]]
+      : habitTabs.map(k=>[k,names[k],r===k]);
+    document.querySelector('#nav').innerHTML = items.map(([k,label,current])=>`<a href="#${k}" ${current?'aria-current="'+(r===k?'page':'true')+'"':''}>${icon(k==='overview'?'activity':k,16)}<span>${label}</span></a>`).join('');
     const initials = s.profile.name.trim().split(/\s+/).slice(0,2).map(w=>Array.from(w)[0]).join('').toLocaleUpperCase('pt-BR');
     document.querySelector('#account').innerHTML = `${s.profile.demo ? '<a href="#profile" class="demo" title="Ver perfil e começar um histórico pessoal"><i></i> Demonstração</a>':''}<a class="account-link" href="#profile" title="Perfil e metas" aria-label="Perfil e metas" ${r==='profile'?'aria-current="page"':''}>${esc(initials)}</a>${window.EloAccount.online?'<button type="button" class="logout-action">Sair</button>':''}`;
     const logout=document.querySelector('.logout-action');
@@ -104,30 +112,30 @@
   }
   function summary(s) {
     const rec = s.records.find(r=>r.date===date);
-    const recs = D.getRecommendations(s), missions = D.getMissions(s);
     const timelineDates = [...new Set([...s.records.map(r=>r.date),date])].sort();
     const timeline = timelineDates.length>1 ? `<label class="twin-time" title="Percorrer as datas registradas"><input id="twin-timeline" type="range" min="0" max="${timelineDates.length-1}" value="${timelineDates.indexOf(date)}" aria-label="Linha do tempo do gêmeo digital" aria-valuetext="${dateLabel(date)}"><output>${dateLabel(date,{day:'2-digit',month:'2-digit'})}</output></label>` : '';
-    const top = recs[0], done = missions.filter(m=>m.done).length;
-    return `<div class="dashboard-grid"><section class="twin-panel"><div class="twin-top"><div><div class="twin-label"><i></i>ELO TWIN</div><h2>Seu gêmeo digital</h2></div><span class="scan-symbol">${icon('twin',23)}</span></div><div id="avatar"></div><div class="twin-foot"><span>${icon('activity',15)} ${rec?'Brilho conforme as metas do dia':'Sem registro neste dia'}</span>${timeline}</div></section>${chart(s)}</div>
-    <section class="indicators"><div class="section-title"><h2>Indicadores do dia</h2><span>${dateLabel(date,{day:'numeric',month:'long'})}</span></div><div class="metric-grid">${metricCards(s,rec)}</div></section>
-    <section class="daily-plan"><div class="section-title"><h2>Seu plano de hoje</h2><a href="#plan">Abrir plano ${icon('arrow',15)}</a></div><div class="plan-summary"><div class="plan-rec"><span class="plan-ic">${icon('leaf',21)}</span><div><strong>${esc(top?.title||'Registre seu dia')}</strong><p>${esc(top?.detail||'Inclua seus hábitos para acompanhar seu plano.')}</p></div></div><a class="mission-short" href="#plan">${icon('trophy',19)} ${done} de ${missions.length} missões <span>${icon('right',14)}</span></a></div></section>`;
+    return `<div class="dashboard-grid"><section class="twin-panel"><div class="twin-top"><div><h2>Seu gêmeo digital</h2></div><span class="scan-symbol">${icon('twin',23)}</span></div><div id="avatar"></div><div class="twin-foot"><span>${icon('activity',15)} ${rec?'Brilho conforme as metas do dia':'Sem registro neste dia'}</span>${timeline}</div></section>${chart(s)}</div>
+    <section class="indicators"><div class="section-title"><h2>Indicadores do dia</h2><span>${dateLabel(date,{day:'numeric',month:'long'})}</span></div><div class="metric-grid">${metricCards(s,rec)}</div></section>`;
   }
-  const descriptions = { clinical:'Consulte e organize os eventos e documentos do seu histórico clínico.', chat:'Faça perguntas sobre os registros e documentos do seu prontuário.', history:'Consulte seus registros e revisite cada dia.', plan:'Pequenas ações e lembretes para a sua rotina.', profile:'Personalize suas metas e o seu espaço no Elo.' };
+  const descriptions = { overview:'Veja como sono, passos, água e humor mudam ao longo dos dias.', history:'Consulte e corrija os dados de cada dia, compare períodos e exporte.', plan:'Missões, sugestões e lembretes para a sua rotina.', profile:'Como o Elo chama você e o que você quer alcançar por dia.' };
   function render() {
     if(window.EloAccount.online && !window.EloAccount.user) return;
-    const r=route(), s=D.getState();
+    const r=route(), s=D.getState(), inHabits=window.EloAccount.online && habitTabs.includes(r);
     if (disposeAvatar) {disposeAvatar(); disposeAvatar=null;}
-    header(r,s); document.title='Elo · '+names[r];
-    const dayLong = dateLabel(D.today(),{weekday:'long',day:'numeric',month:'long'});
-    main.innerHTML=r==='chat' ? '<div id="surface"></div>' : `<div class="page-head"><div><div class="date-line">${icon('calendar',14)} ${esc(dayLong)}</div><h1>${names[r]}</h1><p>${r==='overview'?'Olá, '+esc(s.profile.name.split(' ')[0])+'. Acompanhe seus hábitos e seu gêmeo digital.':descriptions[r]}</p></div>${r==='overview'?`<div class="head-actions"><label class="date-picker">${icon('calendar',16)}<span>${date===D.today()?'Hoje':dateLabel(date,{day:'2-digit',month:'short'})}</span>${icon('down',12)}<input type="date" id="view-date" aria-label="Data do painel" min="0001-02-01" value="${date}" max="${D.today()}"></label><button class="primary" id="add-record">${icon('plus',17)} Registrar dia</button></div>`:''}</div><div id="surface"></div>`;
+    header(r,s); document.title='Elo · '+(inHabits?'Hábitos · ':'')+names[r];
+    const sharing=window.EloAccount.online && ['history','clinical'].includes(r) && location.hash==='#'+r+'/compartilhar';
+    const title=sharing?'Compartilhar histórico':inHabits?'Hábitos':names[r];
+    main.innerHTML=r==='chat' || (r==='clinical' && !sharing) ? '<div id="surface"></div>' : `<div class="page-head"><div><h1>${title}</h1><p>${sharing?'Quem receber o link consulta sem criar conta. Você escolhe o que mostrar e por quanto tempo.':descriptions[r]}</p></div>${r==='overview'?`<div class="head-actions"><label class="date-picker">${icon('calendar',16)}<span>${date===D.today()?'Hoje':dateLabel(date,{day:'2-digit',month:'short'})}</span>${icon('down',12)}<input type="date" id="view-date" aria-label="Data do painel" min="0001-02-01" value="${date}" max="${D.today()}"></label><button class="primary" id="add-record">${icon('plus',17)} Registrar dia</button></div>`:''}</div>${inHabits && !sharing?`<nav class="tabs" aria-label="Seções de hábitos">${habitTabs.map(k=>`<a href="#${k}" ${r===k?'aria-current="page"':''}>${names[k]}</a>`).join('')}</nav>`:''}<div id="surface"></div>`;
     if(!window.EloAccount.online){
       const notice=document.createElement('div');
       notice.className='legacy-banner';
-      notice.innerHTML='<span>Modo local de hábitos. Para usar o prontuário e o assistente, inicie o servidor com Abrir Elo.command.</span><a href="http://127.0.0.1:4173/app">Abrir área de pacientes</a>';
+      notice.innerHTML='<a href="http://127.0.0.1:4173/app">Abrir área de pacientes</a>';
       main.prepend(notice);
     }
     const host=document.querySelector('#surface');
-    if(r==='overview'){
+    if(sharing){
+      window.EloShare.render(host,r);
+    }else if(r==='overview'){
       host.innerHTML=summary(s);
       disposeAvatar=window.CareAvatar.mount(document.querySelector('#avatar'),{state:s,selectedDate:date,selected:metric,onSelect:selectMetric});
       document.querySelector('#add-record').onclick=()=>openRecord(date);
@@ -145,6 +153,7 @@
       window.EloClinic.render(host,{sourceId,fileId});
     }else if(r==='chat') window.EloChat.render(host);
     else window.CareViews.render(r,host);
+    if (lastRoute!==r) { host.classList.add('entering'); }
     if (lastRoute && lastRoute!==r) { window.scrollTo(0,0); main.focus({preventScroll:true}); }
     lastRoute=r;
   }
