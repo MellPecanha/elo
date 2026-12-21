@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const {Readable}=require('node:stream');
 const {createApp}=require('../server.cjs');
 
-test('a página inicial entrega os recursos da área autenticada e exige sessão para o prontuário',async t=>{
+test('a página pública leva ao aplicativo e o prontuário exige sessão',async t=>{
   const app=createApp({dbPath:':memory:'});
   t.after(()=>app.close());
   function get(url) {
@@ -16,7 +16,20 @@ test('a página inicial entrega os recursos da área autenticada e exige sessão
       Promise.resolve(app(req,res)).catch(reject);
     });
   }
-  const index=await get('/');
+  const landing=await get('/');
+  assert.equal(landing.status,200);
+  assert.match(landing.text,/href=["']\/app["']/);
+  assert.match(landing.text,/href=["']\/app\?demo=1["']/);
+  for(const file of ['landing.css','landing.js']) {
+    assert.ok(landing.text.includes(file),file);
+    assert.equal((await get('/'+file)).status,200,file);
+  }
+  const illustration=await get('/landing-elos.webp');
+  assert.equal(illustration.status,200);
+  assert.equal(illustration.headers['Content-Type'],'image/webp');
+  const index=await get('/app');
+  assert.equal((await get('/app?demo=1')).text,index.text);
+  assert.equal((await get('/index.html')).text,index.text);
   assert.equal(index.status,200);
   assert.equal(index.headers['Cache-Control'],'no-store');
   const assets=[...index.text.matchAll(/(?:src|href)="([^"#]+\.(?:css|js|svg))"/g)].map(m=>m[1]);

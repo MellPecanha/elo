@@ -10,7 +10,7 @@ node server.cjs &
 elo_pid=$!
 trap 'kill "$elo_pid" 2>/dev/null' EXIT
 for attempt in {1..80}; do
-  if curl --silent --max-time 1 "http://127.0.0.1:${PORT:-4173}/" | /usr/bin/grep -q 'id="record-dialog"'; then
+  if curl --silent --max-time 1 "http://127.0.0.1:${PORT:-4173}/app" | /usr/bin/grep -q 'id="record-dialog"'; then
     open "http://127.0.0.1:${PORT:-4173}/"
     break
   fi

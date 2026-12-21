@@ -123,7 +123,7 @@
     if(!window.EloAccount.online){
       const notice=document.createElement('div');
       notice.className='legacy-banner';
-      notice.innerHTML='<span>Modo local de hábitos. Para usar o prontuário e o assistente, inicie o servidor com Abrir Elo.command.</span><a href="http://127.0.0.1:4173">Abrir área de pacientes</a>';
+      notice.innerHTML='<span>Modo local de hábitos. Para usar o prontuário e o assistente, inicie o servidor com Abrir Elo.command.</span><a href="http://127.0.0.1:4173/app">Abrir área de pacientes</a>';
       main.prepend(notice);
     }
     const host=document.querySelector('#surface');
