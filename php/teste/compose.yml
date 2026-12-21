@@ -1,0 +1,29 @@
+# Reproduz a hospedagem com Apache, PHP 8.3 e MySQL, servindo dist/hostgator.
+# Os dados são temporários e somem quando os contêineres são removidos.
+services:
+  db:
+    image: ${ELO_DB_IMAGE:-mysql:8.0}
+    environment:
+      MYSQL_DATABASE: elo
+      MYSQL_USER: elo
+      MYSQL_PASSWORD: somente-teste
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    tmpfs: [/var/lib/mysql]
+    volumes:
+      - ../privado/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # rate_limits é a última tabela da migration.
+      test: ["CMD-SHELL", "$$(command -v mysql || command -v mariadb) -h127.0.0.1 -uelo -psomente-teste elo -e 'SELECT 1 FROM rate_limits LIMIT 1'"]
+      interval: 2s
+      retries: 60
+  web:
+    build: .
+    image: elo-php-teste
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      ELO_ORIGIN: ${ELO_ORIGIN:-http://127.0.0.1:8095}
+    ports: ["127.0.0.1:${ELO_WEB_PORT:-8095}:80"]
+    volumes:
+      - ../../dist/hostgator:/pacote:ro
+      - ./config.php:/config.php:ro
