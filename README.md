@@ -1,0 +1,67 @@
+# Elo
+
+Aplicação local de hábitos e prontuários individuais. Cada paciente possui conta própria, registros clínicos, documentos e um assistente que cita suas fontes.
+
+## Abrir a área de pacientes
+
+No macOS, abra **Abrir Elo.command**. O inicializador abre o navegador e mantém o servidor em uma janela de terminal. Requer Node.js 22.13 ou superior. Para iniciar pelo terminal:
+
+```sh
+npm start
+```
+
+Abra **http://127.0.0.1:4173**. Em **Criar conta**, informe nome, CPF e uma senha com pelo menos dez caracteres. O CPF passa pela validação dos dígitos verificadores. O cadastro é autodeclarado. Use dados fictícios na apresentação.
+
+Para experimentar, clique em **Preencher login de teste** e depois em **Entrar**. O Elo prepara uma conta de teste com CPF e senha próprios, quatro semanas de hábitos e um prontuário fictício com documentos e pendências.
+
+## Prontuário e assistente
+
+1. Acesse **Prontuário → Novo registro**. Escolha exame, cirurgia, medicamento, consulta, alergia ou nota clínica. Preencha título, data e situação. Em **Anotações e origem**, indique o que consta no documento ou quem relatou a informação.
+2. Adicione até três arquivos por registro. PDF, PNG, JPEG e TXT são aceitos, até 4 MiB cada. Em **Exame**, o Elo lê o arquivo antes de salvar e mostra o nome cadastral, a identificação encontrada e a evidência de resultado. Um anexo novo com outro titular identificado precisa ser removido. Um documento ilegível, parcial, administrativo ou de titular ambíguo pode ser guardado em revisão.
+3. Depois de entrar, use o **Assistente do prontuário** na página inicial. Pergunte “Quais exames precisam de revisão?”, “Resuma meu último exame” ou “Quais são minhas pendências?”. As fontes abrem o registro correspondente. O assistente apresenta valores de anexos de exame apenas quando a conferência confirma titular e resultado. Documentos em revisão continuam localizáveis por nome. Os indicadores de hábitos ficam em **Visão geral**.
+4. A conferência usa um classificador Naive Bayes local, treinado com exemplos sintéticos em português, combinado com identificação de campos e trechos. O nome considerado é o informado no cadastro, independentemente do apelido escolhido para o painel. A classificação reconhece padrões documentais e tem cobertura limitada a formatos conhecidos. **Compatível** indica coincidência de nome e presença de dados de exame. A avaliação de autenticidade e a interpretação clínica cabem aos profissionais responsáveis.
+5. TXT e PDFs com camada de texto são lidos localmente. O Poppler pode ser indicado em `PDFTOTEXT_BIN`. No macOS, o servidor também pode usar Apple Vision para fotos e páginas digitalizadas, com as ferramentas de linha de comando do Xcode para compilar o leitor local. A conferência considera até 12 páginas e 50 mil caracteres. Quando a leitura é parcial ou indisponível, o arquivo segue para revisão e o original fica disponível. É possível escolher **Conferir novamente** no prontuário.
+6. Os anexos de exames já salvos são conferidos ao abrir o prontuário ou o assistente. Use **Sair** para encerrar a sessão e limpar a conversa em memória.
+
+
+## Armazenamento
+
+O servidor escuta em loopback. Contas, hábitos, eventos e anexos ficam em `.elo/elo.sqlite`. Use `ELO_DATA_DIR` para escolher outro diretório e `PORT` para alterar a porta. As senhas usam scrypt com salt individual. A sessão usa cookie HttpOnly e SameSite e expira em oito horas. A base SQLite e os anexos são armazenados sem criptografia própria em disco. Esta entrega destina-se a demonstração local.
+
+A edição anterior de hábitos permanece disponível em **dist/Elo.html**. Os dados antigos continuam no navegador de origem. Como esses registros não identificavam o titular por CPF, eles não são atribuídos automaticamente a uma conta. O CSV continua disponível na tela de histórico da edição portátil.
+
+## Demonstração portátil de hábitos
+
+1. Na **Visão geral**, selecione Sono no gêmeo digital e arraste a linha do tempo. Veja a data, os percentuais da meta e o gráfico mudarem juntos.
+2. Em **Registrar dia**, edite passos, sono, água e humor. O pulso é opcional. Salve e confira as mudanças nos indicadores.
+3. No **Plano pessoal**, conclua uma missão, acompanhe os pontos e configure um lembrete. As sugestões usam seus registros e metas. Alertas de hábitos aparecem quando há três dias seguidos abaixo da mesma meta. Os lembretes aparecem dentro da aplicação enquanto ela está aberta.
+4. Em **Histórico**, compare médias de 7 ou 28 dias com o período anterior, imprima o relatório ou filtre e exporte os registros em CSV.
+5. No **Perfil e metas**, use **Começar meu histórico** para substituir a demonstração por um perfil vazio. A aplicação pede confirmação e mantém o nome e as metas escolhidas.
+
+## Arquitetura
+
+| Arquivo | Responsabilidade |
+| --- | --- |
+| `data.js` | Validação compartilhada de hábitos, estado em memória na conta autenticada e armazenamento da edição portátil |
+| `avatar.js` | Malha corporal em Canvas 2D, iluminação e marcadores interativos ligados às metas da data |
+| `app.js` | Navegação, registro, gráfico, linha do tempo e disparo dos lembretes locais |
+| `rotina.js` | Histórico, relatório, CSV, plano e perfil |
+| `server.cjs`, `api.cjs` | Servidor HTTP local, persistência SQLite, autenticação e autorização por paciente |
+| `conta.js` | Cadastro por CPF, login, sessão e gravação dos hábitos da conta |
+| `clinica.js` | Prontuário, filtros, edição e anexos |
+| `extract.cjs`, `scripts/exam-ocr.m` | Extração local de texto e OCR de exames |
+| `exam-review.cjs` | Classificação documental, evidência de resultado e comparação com o nome cadastral |
+| `conversa.js` | Recuperação de fontes e respostas por trechos do prontuário |
+| `scripts/build.cjs` | Geração da edição offline em um HTML |
+
+O gêmeo representa o progresso em relação às metas pessoais atuais. As sugestões são regras de bem-estar e o pulso é um valor informado manualmente. Na edição portátil, limpar o armazenamento do navegador remove o histórico local. Contas autenticadas guardam os hábitos no SQLite.
+
+## Verificação
+
+```sh
+npm run build
+npm test
+```
+
+O procedimento para repetir a avaliação com um agente sem contexto está em [QA de primeira utilização](qa/usuario.md).
+
