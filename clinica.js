@@ -12,6 +12,8 @@
   };
   const types = {pdf:'application/pdf', png:'image/png', jpg:'image/jpeg', jpeg:'image/jpeg', txt:'text/plain'};
   const html = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+  const plural = (n,one,many) => n+' '+(n===1?one:many);
+  const scheduled = r => r.status==='pending' && r.date>window.CareData.today() && ['exam','surgery','consultation'].includes(r.type);
   const options = (map,selected) => Object.entries(map).map(([k,label]) => `<option value="${k}" ${k===selected?'selected':''}>${html(label)}</option>`).join('');
   const normalize = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   const dateLabel = iso => new Date(iso+'T12:00:00').toLocaleDateString('pt-BR',{day:'2-digit',month:'short',year:'numeric'});
@@ -25,16 +27,15 @@
   });
 
   function reviewPanel(review) {
-    if(!review) return '<p class="cl-review-wait">Conferência indisponível. Reabra o servidor do Elo para analisar o anexo.</p>';
-    const titles={compatible:'Compatível com o cadastro', mismatch:'Nome divergente', review:'Revisão necessária'};
-    const identity={match:'Nome correspondente',mismatch:'Nome diferente do cadastro',missing:'Nome do paciente não identificado',ambiguous:'Identificação parcial ou ambígua'};
-    const data={found:'Há dados de exame no arquivo.',missing:'Não foi identificado um resultado de exame.',unreadable:'Não foi possível ler o conteúdo do arquivo.'};
+    if(!review) return '<p class="cl-review-wait">Conferência do anexo indisponível.</p>';
+    const titles={compatible:'Documento conferido', mismatch:'O nome no arquivo é de outra pessoa', review:'Confira se este documento é seu'};
+    const identity={match:'O nome no arquivo é o mesmo do seu cadastro.',mismatch:'O nome no arquivo é diferente do seu cadastro.',missing:'Não encontramos um nome de paciente no arquivo.',ambiguous:'Não foi possível confirmar o nome do paciente.'};
+    const data={found:'Há resultados de exame.',missing:'Não encontramos resultados de exame.',unreadable:'Não conseguimos ler o conteúdo.'};
     const method={ocr:'Reconhecimento de texto (OCR)',pdf:'Texto do PDF',text:'Texto do arquivo',unreadable:'Leitura indisponível'};
-    return `<div class="cl-review cl-review-${html(review.status)}"><small>Conferência automática</small><strong>${html(titles[review.status])}</strong>
-      <p>${html(identity[review.identity])}. ${html(data[review.data])}</p>
-      <dl><div><dt>Nome no cadastro</dt><dd>${html(review.patientName)}</dd></div><div><dt>Nome no arquivo</dt><dd>${html(review.documentName||'Não identificado')}</dd></div></dl>
-      ${review.evidence && review.identity==='match' ? '<blockquote>'+html(review.evidence)+'</blockquote>' : ''}
-      <small>${html(method[review.method]||'Texto do arquivo')}${review.complete===false && review.data!=='unreadable'?' · Leitura parcial':''}</small></div>`;
+    return `<div class="cl-review cl-review-${html(review.status)}"><strong>${html(titles[review.status])}</strong>
+      <p>${html(identity[review.identity])} ${html(data[review.data])}</p>
+      <details ${review.status==='mismatch'?'open':''}><summary>Detalhes da conferência automática</summary><dl><div><dt>Nome no cadastro</dt><dd>${html(review.patientName)}</dd></div><div><dt>Nome no arquivo</dt><dd>${html(review.documentName||'Não identificado')}</dd></div><div><dt>Leitura</dt><dd>${html(method[review.method]||'Texto do arquivo')}${review.complete===false && review.data!=='unreadable'?', parcial':''}</dd></div></dl>
+      ${review.evidence && review.identity==='match' ? '<blockquote>'+html(review.evidence)+'</blockquote>' : ''}</details></div>`;
   }
 
   function acceptancePanel(file,index) {
@@ -47,16 +48,16 @@
         <p class="cl-error" role="alert"></p></div>`;
     }
     if(file.review?.status!=='review')return '';
-    if(!Object.hasOwn(file,'acceptance'))return '<p class="cl-acceptance">Para registrar seu aceite, execute “Abrir Elo.command” e abra o prontuário na nova aba.</p>';
+    if(!Object.hasOwn(file,'acceptance'))return '<p class="cl-acceptance">O aceite deste documento está indisponível.</p>';
     return `<details class="cl-acceptance"><summary>Aceitar documento</summary>
-      <p>Confira o arquivo original. Ao confirmar, você declara que este documento é seu e que deseja mantê-lo no prontuário. A conferência automática continuará indicando revisão necessária.</p>
+      <p>Baixe e confira o arquivo original. Ao confirmar, você declara que o documento é seu e que deseja mantê-lo no prontuário. O resultado da conferência automática não muda.</p>
       <button type="button" class="primary" data-accept="${index}" aria-label="Confirmar aceite de ${html(file.name)}">Confirmar aceite</button>
       <p class="cl-error" role="alert"></p></details>`;
   }
 
   async function render(host,{sourceId,fileId}={}) {
     const page=document.createElement('section');
-    page.className='cl-page';
+    page.className='clinic';
     host.replaceChildren(page);
     const fromHome=sourceId==='novo-exame';
     let records=[], opened=fromHome||sourceId==null?null:String(sourceId);
@@ -65,7 +66,7 @@
     const announce = msg=>{if(page.isConnected)ui.toast(msg);};
 
     function reload({afterSave=false}={}) {
-      page.innerHTML='<p role="status" class="cl-message">Carregando prontuário…</p>';
+      page.innerHTML='<p role="status" class="cl-loading">Carregando prontuário…</p>';
       return api('/records').then(({records:items})=>{
         if (!page.isConnected) return;
         records=[...items].sort((a,b)=>b.date.localeCompare(a.date));
@@ -83,18 +84,28 @@
         }
       }).catch(err=>{
         if(!page.isConnected)return;
-        page.innerHTML=`<div class="cl-message"><p role="alert">${html(err.message)}</p><button class="secondary" data-retry>Tentar novamente</button></div>`;
+        page.innerHTML=`<div class="cl-empty"><h1>Prontuário</h1><p role="alert">${html(err.message)}</p><button class="secondary" data-retry>Tentar novamente</button></div>`;
         page.querySelector('[data-retry]').onclick=reload;
       });
     }
     function showList() {
-      page.innerHTML=`<div class="cl-head"><div><h2>Linha do tempo clínica</h2><p>Registros e documentos do seu prontuário.</p></div><button class="primary" data-new>${ui.icon('plus',16)} Novo registro</button></div>
-        <div class="cl-filters"><label>Buscar no prontuário<input type="search" placeholder="Título, anotação ou arquivo" value="${html(query)}" data-query></label><label>Categoria<select data-category><option value="">Todas as categorias</option>${options(categories,category)}</select></label><label>Situação<select data-status><option value="">Todas as situações</option>${options(statuses,status)}</select></label></div>
-        <p class="cl-count" aria-live="polite"></p><div class="cl-list"></div>`;
+      const kinds=Object.keys(categories).filter(key=>records.some(r=>r.type===key));
+      const documents=records.reduce((sum,r)=>sum+r.attachments.length,0);
+      page.innerHTML=`<header class="page-head"><div><h1>Prontuário</h1><p>${records.length?plural(records.length,'registro','registros')+' e '+plural(documents,'documento guardado','documentos guardados')+'.':'Exames, consultas e receitas em ordem de data.'}</p></div><div class="head-actions"><a class="secondary" href="#clinical/compartilhar">Compartilhar histórico</a><button class="primary" data-new>${ui.icon('plus',17)} Novo registro</button></div></header>
+        ${records.length?`<div class="cl-tools"><label class="cl-search">${ui.icon('search',20)}<input type="search" aria-label="Buscar no prontuário" placeholder="Buscar por título, anotação ou arquivo" value="${html(query)}" data-query></label><label class="cl-situation"><select data-status aria-label="Situação"><option value="">Todas as situações</option>${options(statuses,status)}</select></label></div>
+        <div class="cl-chips" role="group" aria-label="Categoria">${[['','Tudo'],...kinds.map(key=>[key,categories[key]])].map(([key,label])=>`<button type="button" data-category="${key}" aria-pressed="${category===key}">${key?ui.icon(key,17):''}${html(label)}</button>`).join('')}</div>`:''}
+        <p class="cl-count ec-sr" aria-live="polite"></p><div class="cl-list"></div>`;
       page.querySelector('[data-new]').onclick=()=>edit();
-      page.querySelector('[data-query]').oninput=e=>{query=e.target.value;showRows();};
-      page.querySelector('[data-category]').onchange=e=>{category=e.target.value;showRows();};
-      page.querySelector('[data-status]').onchange=e=>{status=e.target.value;showRows();};
+      if(records.length){
+        page.querySelector('[data-query]').oninput=e=>{query=e.target.value;showRows();};
+        page.querySelector('[data-status]').onchange=e=>{status=e.target.value;showRows();};
+        const chips=page.querySelectorAll('[data-category]');
+        chips.forEach(chip=>chip.onclick=()=>{
+          category=chip.dataset.category;
+          chips.forEach(item=>item.setAttribute('aria-pressed',String(item===chip)));
+          showRows();
+        });
+      }
       showRows();
     }
     function showRows() {
@@ -105,15 +116,28 @@
       const list=page.querySelector('.cl-list');
       list.onclick=null;
       if(!visible.length) {
-        list.innerHTML=records.length?'<div class="cl-empty"><h3>Nenhum registro encontrado</h3><button class="secondary" data-clear>Limpar filtros</button></div>':'<div class="cl-empty"><h3>Seu primeiro registro clínico</h3><p>Use “Novo registro” para guardar um exame, cirurgia, medicamento ou outro evento.</p></div>';
+        list.innerHTML=records.length?'<div class="cl-empty"><h2>Nenhum registro encontrado</h2><p>Tente outra palavra ou mude os filtros.</p><button class="secondary" data-clear>Limpar filtros</button></div>'
+          :`<div class="cl-empty"><span class="home-icon">${ui.icon('file',24)}</span><h2>Seu histórico começa aqui</h2><p>Guarde um exame, uma consulta, uma receita ou uma alergia. O Elo organiza por data e encontra depois para você.</p><button class="primary" data-first>Guardar primeiro registro</button></div>`;
         if(records.length)list.querySelector('[data-clear]').onclick=()=>{query=category=status='';showList();page.querySelector('[data-query]').focus();};
+        else list.querySelector('[data-first]').onclick=()=>edit();
         return;
       }
-      list.innerHTML=visible.map((r,i)=>{
-        const selected=String(r.id)===opened;
-        return `<article class="cl-entry"><button type="button" class="cl-row" data-open="${html(r.id)}" aria-expanded="${selected}" aria-controls="cl-body-${i}"><time datetime="${html(r.date)}">${html(dateLabel(r.date))}</time><span class="cl-description"><small>${html(categories[r.type])}</small><strong>${html(r.title)}</strong></span><span class="cl-status cl-${html(r.status)}">${html(statuses[r.status])}</span><span class="cl-chevron">${ui.icon(selected?'down':'right',15)}</span></button>
+      const year=window.CareData.today().slice(0,4);
+      const row=r=>{
+        const i=visible.indexOf(r), selected=String(r.id)===opened, when=new Date(r.date+'T12:00:00');
+        const month=when.toLocaleDateString('pt-BR',{month:'short'}).replace('.','')+(r.date.startsWith(year)?'':' '+r.date.slice(0,4));
+        const facts=[categories[r.type],r.attachments.length?plural(r.attachments.length,'anexo','anexos'):''].filter(Boolean).join(' · ');
+        return `<article class="cl-entry"><button type="button" class="cl-row" data-open="${html(r.id)}" aria-expanded="${selected}" aria-controls="cl-body-${i}"><time datetime="${html(r.date)}"><b>${when.getDate()}</b>${html(month)}</time><span class="home-icon">${ui.icon(r.type,21)}</span><span class="cl-description"><strong>${html(r.title)}</strong><small>${html(facts)}</small></span><span class="cl-status cl-${scheduled(r)?'scheduled':html(r.status)}">${scheduled(r)?'Agendado':html(statuses[r.status])}</span><span class="cl-chevron">${ui.icon(selected?'down':'right',17)}</span></button>
           <div id="cl-body-${i}" class="cl-detail" ${selected?'':'hidden'}>${selected?detail(r):''}</div></article>`;
-      }).join('');
+      };
+      // O que ainda vai acontecer vem primeiro, do mais próximo ao mais distante.
+      const groups=[['Agendados',visible.filter(scheduled).reverse()]];
+      for(const r of visible.filter(item=>!scheduled(item))){
+        const label=new Date(r.date+'T12:00:00').toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+        if(groups.at(-1)[0]!==label) groups.push([label,[]]);
+        groups.at(-1)[1].push(r);
+      }
+      list.innerHTML=groups.filter(([,items])=>items.length).map(([label,items])=>`<section class="cl-group"><h2>${html(label)}</h2><div>${items.map(row).join('')}</div></section>`).join('');
       list.onclick=async event=>{
         const el=event.target.closest('button');
         if(!el || !list.contains(el))return;
@@ -163,24 +187,41 @@
     }
     function detail(r) {
       const compare=r.type==='exam' && r.attachments.some(a=>a.review?.status==='compatible');
-      return `${compare?`<a class="primary cl-compare" href="#chat/comparar/${encodeURIComponent(r.id)}">Comparar com meu exame anterior</a>`:''}<h3>Anotações e origem</h3><p class="cl-notes">${html(r.notes || 'Nenhuma anotação informada.')}</p>
-        <h3>Documentos anexados</h3>${r.attachments.length?`<ul class="cl-files">${r.attachments.map((a,i)=>`<li data-file-id="${html(a.id)}" tabindex="-1" aria-label="${html(a.name)}"><div><strong>${html(a.name)}</strong><small>${fileSize(a.size)}</small>${r.type==='exam'?reviewPanel(a.review):''}${a.text ? `<details class="cl-transcript" ${String(a.id)===focusedFile?'open':''}><summary>Ler texto extraído</summary><p class="cl-notes">${html(a.text)}</p></details>` : '<small>Sem texto extraído. Consulte o arquivo original.</small>'}${r.type==='exam'?acceptancePanel(a,i):''}</div><button class="secondary" data-download="${i}" aria-label="Baixar ${html(a.name)}">${ui.icon('download',15)} Baixar</button><button type="button" class="secondary" data-correct="${i}" aria-label="Corrigir ${html(a.name)}">Corrigir arquivo</button>${r.type==='exam'?'<button type="button" class="cl-recheck" data-recheck="'+i+'">Conferir novamente</button>':''}</li>`).join('')}</ul>`:'<p>Nenhum anexo.</p>'}
-        <div class="cl-actions"><button class="secondary" data-edit>Editar registro</button><button class="cl-text" data-delete>Excluir registro</button></div><div class="cl-confirm" hidden><p>Excluir este registro e todos os anexos?</p><button class="secondary" data-cancel>Cancelar</button><button class="cl-danger" data-confirm>Confirmar exclusão</button></div>`;
+      const files=r.attachments.map((a,i)=>`<li data-file-id="${html(a.id)}" tabindex="-1" aria-label="${html(a.name)}">
+        <div class="cl-file-head"><span class="home-icon">${ui.icon('file',21)}</span><div><strong>${html(a.name)}</strong><small>${fileSize(a.size)}</small></div><button class="secondary" data-download="${i}" aria-label="Baixar ${html(a.name)}">${ui.icon('download',16)} Baixar</button></div>
+        ${r.type==='exam'?reviewPanel(a.review)+acceptancePanel(a,i):''}
+        ${a.text ? `<details class="cl-transcript" ${String(a.id)===focusedFile?'open':''}><summary>Ler texto extraído</summary><p class="cl-notes">${html(a.text)}</p></details>` : '<small>Sem texto extraído. Consulte o arquivo original.</small>'}
+        <div class="cl-file-actions"><button type="button" class="cl-link" data-correct="${i}" aria-label="Corrigir ${html(a.name)}">Corrigir arquivo</button>${r.type==='exam'?`<button type="button" class="cl-link" data-recheck="${i}">Conferir novamente</button>`:''}</div></li>`).join('');
+      return `<h3>Anotações e origem</h3><p class="cl-notes">${html(r.notes || 'Nenhuma anotação informada.')}</p>
+        ${compare?`<a class="primary cl-compare" href="#chat/comparar/${encodeURIComponent(r.id)}">Comparar com meu exame anterior</a>`:''}
+        <h3>Documentos</h3>${files?`<ul class="cl-files">${files}</ul>`:'<p>Nenhum anexo.</p>'}
+        <div class="cl-actions"><button class="secondary" data-edit>${ui.icon('edit',16)} Editar registro</button><button class="cl-text" data-delete>Excluir registro</button></div><div class="cl-confirm" hidden><p>Excluir este registro e todos os anexos? Não será possível recuperar.</p><button class="secondary" data-cancel>Cancelar</button><button class="cl-danger" data-confirm>Confirmar exclusão</button></div>`;
     }
     function edit(record,correctionIndex) {
       const original=record || {type:'exam',title:'',date:window.CareData.today(),status:'recorded',notes:'',attachments:[]};
       const attachments=original.attachments.map(a=>({...a}));
       let replacementTarget;
-      page.innerHTML=`<div class="cl-head"><div><h2>${record?'Editar registro':'Novo registro clínico'}</h2><p>Identifique o evento e inclua os documentos relacionados.</p></div></div>
-        <form class="cl-form"><fieldset class="cl-fields"><div class="cl-fields-row"><label>Categoria<select name="type">${options(categories,original.type)}</select></label><label>Data do evento<input type="date" name="date" value="${html(original.date)}" required></label><label>Situação<select name="status">${options(statuses,original.status)}</select></label></div>
+      page.innerHTML=`<header class="page-head"><div><h1>${record?'Editar registro':'Novo registro'}</h1><p>${record?'Atualize as informações ou corrija os documentos.':'Escolha o tipo, dê um título e anexe o documento, se tiver.'}</p></div></header>
+        <form class="cl-form"><fieldset class="cl-fields">
+        <div class="cl-form-main"><fieldset class="cl-types"><legend>O que você quer guardar?</legend>${Object.entries(categories).map(([key,label])=>`<label><input type="radio" name="type" value="${key}" ${key===original.type?'checked':''}><span>${ui.icon(key,22)}${html(label)}</span></label>`).join('')}</fieldset>
         <label>Título<input name="title" required maxlength="180" placeholder="Ex. Hemograma de acompanhamento" value="${html(original.title)}"></label>
-        <label>Anotações e origem <small class="cl-guidance">${html(guidance[original.type])}</small><textarea name="notes" maxlength="20000" rows="4">${html(original.notes)}</textarea></label>
-        <label>Adicionar documentos <small>PDF, PNG, JPEG ou TXT. Até 3 arquivos de 4 MiB cada. Nos exames, o Elo confere o nome cadastral e procura resultados no arquivo. Fotos e digitalizações dependem da leitura por OCR.</small><input type="file" name="files" multiple accept=".pdf,.png,.jpg,.jpeg,.txt"></label><input type="file" name="replacement" accept=".pdf,.png,.jpg,.jpeg,.txt" hidden>
-        ${record?'<p class="cl-attachment-help">Para corrigir um anexo, escolha “Substituir” ou “Remover” e salve o registro.</p>':''}<div class="cl-attached" aria-live="polite"></div>
-        <p class="cl-error" role="alert"></p><div class="cl-actions"><button class="primary" type="submit">Salvar registro</button><button class="secondary" type="button" data-back>Cancelar</button></div></fieldset></form>`;
+        <div class="cl-fields-row"><label>Data<input type="date" name="date" value="${html(original.date)}" required></label><label>Situação<select name="status">${options({...statuses,pending:'Agendado ou pendente'},original.status)}</select></label></div>
+        <label>Anotações e origem <small class="cl-guidance">${html(guidance[original.type])}</small><textarea name="notes" maxlength="20000" rows="5">${html(original.notes)}</textarea></label></div>
+        <div class="cl-form-files"><h2>Documentos</h2>
+        <div class="cl-drop">${ui.icon('upload',28)}<strong>Escolha ou arraste um arquivo</strong><small id="cl-drop-help">PDF, PNG, JPEG ou TXT. Até 3 arquivos de 4 MiB.</small><input type="file" name="files" multiple accept=".pdf,.png,.jpg,.jpeg,.txt" aria-label="Adicionar documentos" aria-describedby="cl-drop-help"></div><input type="file" name="replacement" accept=".pdf,.png,.jpg,.jpeg,.txt" hidden>
+        <p class="cl-exam-help">Em exames, o Elo confere se o nome no arquivo é o seu e procura os resultados.</p>
+        <div class="cl-attached" aria-live="polite"></div></div>
+        <div class="cl-form-foot"><p class="cl-error" role="alert"></p><button class="secondary" type="button" data-back>Cancelar</button><button class="primary" type="submit">Salvar registro</button></div></fieldset></form>`;
+      window.scrollTo(0,0);
       const form=page.querySelector('form'), fields=form.elements;
-      const error=form.querySelector('.cl-error'), files=form.querySelector('.cl-attached');
-      fields.type.onchange=()=>{
+      const error=form.querySelector('.cl-form-foot .cl-error'), files=form.querySelector('.cl-attached');
+      let statusChosen=!!record;
+      fields.status.onchange=()=>{statusChosen=true;};
+      fields.date.onchange=()=>{
+        // Um evento futuro começa como agendado, até a pessoa escolher outra situação.
+        if(!statusChosen) fields.status.value=fields.date.value>window.CareData.today()?'pending':'recorded';
+      };
+      form.querySelector('.cl-types').onchange=()=>{
         page.querySelector('.cl-guidance').textContent=guidance[fields.type.value];
         showFiles();if(fields.type.value==='exam')attachments.forEach(checkFile);
       };
@@ -199,8 +240,9 @@
       }
       function showFiles(){
         const exam=fields.type.value==='exam';
+        form.querySelector('.cl-exam-help').hidden=!exam;
         form.querySelector('[type=submit]').disabled=exam && attachments.some(a=>a.checking || a.checkError || a.review?.status==='mismatch');
-        files.innerHTML=attachments.length?`<ul class="cl-files">${attachments.map((a,i)=>`<li><div><strong>${html(a.name)}</strong><small>${fileSize(a.size)}</small>${exam ? (a.checking?'<p role="status">Conferindo nome e dados do exame…</p>':a.checkError?'<p class="cl-error" role="alert">'+html(a.checkError)+'</p><button type="button" class="secondary" data-review-retry="'+i+'">Tentar novamente</button>':reviewPanel(a.review)):''}${exam && a.review?.status==='review' && !a.acceptance?'<p class="cl-accept-hint">Depois de salvar, abra “Aceitar documento” para registrar que este exame é seu.</p>':''}${exam && a.review?.status==='mismatch'?'<p class="cl-error">Substitua ou remova este anexo para salvar o registro.</p>':''}</div><button type="button" class="secondary" data-replace="${i}" aria-label="Substituir ${html(a.name)}">Substituir</button><button type="button" class="cl-text" data-remove="${i}" aria-label="Remover ${html(a.name)}">Remover</button></li>`).join('')}</ul>`:'';
+        files.innerHTML=attachments.length?`<ul class="cl-files">${attachments.map((a,i)=>`<li><div class="cl-file-head"><span class="home-icon">${ui.icon('file',21)}</span><div><strong>${html(a.name)}</strong><small>${fileSize(a.size)}</small></div></div>${exam ? (a.checking?'<p role="status">Conferindo nome e dados do exame…</p>':a.checkError?'<p class="cl-error" role="alert">'+html(a.checkError)+'</p><button type="button" class="secondary" data-review-retry="'+i+'">Tentar novamente</button>':reviewPanel(a.review)):''}${exam && a.review?.status==='review' && !a.acceptance?'<p class="cl-accept-hint">Depois de salvar, abra “Aceitar documento” para registrar que este exame é seu.</p>':''}${exam && a.review?.status==='mismatch'?'<p class="cl-error">Substitua ou remova este anexo para salvar o registro.</p>':''}<div class="cl-file-actions"><button type="button" class="cl-link" data-replace="${i}" aria-label="Substituir ${html(a.name)}">Substituir</button><button type="button" class="cl-text" data-remove="${i}" aria-label="Remover ${html(a.name)}">Remover</button></div></li>`).join('')}</ul>`:'';
       }
       files.onclick=e=>{
         const button=e.target.closest('button');
@@ -244,7 +286,7 @@
       };
       form.onsubmit=async e=>{
         e.preventDefault();
-        const fieldset=form.querySelector('fieldset');
+        const fieldset=form.querySelector('.cl-fields');
         if(fieldset.disabled || form.querySelector('[type=submit]').disabled)return;
         const body={type:fields.type.value,title:fields.title.value.trim(),date:fields.date.value,status:fields.status.value,notes:fields.notes.value.trim()};
         if(!body.title){error.textContent='Informe um título para o registro.';fields.title.focus();return;}
