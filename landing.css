@@ -60,13 +60,18 @@ h2 { font-size: clamp(39px, 4.3vw, 68px); line-height: 1.07; }
 .example-head { justify-content: space-between; gap: 15px; }
 .example-head > span { gap: 9px; font-weight: 650; font-size: 19px; letter-spacing: -.045em; }
 .example-head small { color: var(--muted); font-size: 11px; }
-.questions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 22px; }
-.questions button { background: transparent; color: var(--muted); border: 1px solid #c9d4c5; border-radius: 2rem; padding: 7px 12px; font-size: 13px; font-weight: 550; }
-.questions button:hover { border-color: var(--leaf); }
-.questions button[aria-pressed=true] { background: #daebc9; border-color: #b5cca4; color: #21402e; }
-#example-response { margin-top: 20px; border-top: 1px solid var(--rule); padding-top: 21px; }
-.question { color: var(--ink); font-weight: 650; }
-.response { color: var(--muted); margin: 7px 0 15px; line-height: 1.55; }
+.questions { display: flex; flex-wrap: wrap; gap: 8px; border-top: 1px solid var(--rule); padding-top: 16px; margin-top: 12px; }
+.questions button { max-width: 100%; min-height: 40px; text-align: left; background: transparent; color: var(--ink); border: 1px solid #bacab4; border-radius: 18px; padding: 8px 14px; font-size: 14px; line-height: 1.4; }
+.questions button:hover { background: var(--wash); border-color: var(--leaf); }
+.questions .restart { border-color: transparent; text-decoration: underline; text-underline-offset: 3px; color: var(--muted); font-size: 13px; }
+#example-response { max-height: 24rem; overflow-y: auto; margin-top: 18px; padding: 15px 8px 8px; border-top: 1px solid var(--rule); }
+.exchange { display: grid; gap: 12px; }
+.exchange + .exchange { margin-top: 20px; }
+.speaker { display: block; color: var(--muted); font-size: 12px; line-height: 1.5; font-weight: 650; margin-bottom: 3px; }
+.question { justify-self: end; max-width: 88%; padding: 10px 14px; border-radius: 16px 16px 4px 16px; background: #e1ecd8; line-height: 1.45; }
+.reply { max-width: 95%; }
+.response { color: var(--ink); line-height: 1.55; }
+.reply .source { margin-top: 5px; }
 summary { cursor: pointer; list-style: none; }
 summary::-webkit-details-marker { display: none; }
 .source summary, .faq-list summary { display: flex; align-items: center; gap: 10px; }

@@ -70,13 +70,18 @@ h2 { font-size: clamp(39px, 4.3vw, 68px); line-height: 1.07; }
 .example-head { justify-content: space-between; gap: 15px; }
 .example-head > span { gap: 9px; font-weight: 650; font-size: 19px; letter-spacing: -.045em; }
 .example-head small { color: var(--muted); font-size: 11px; }
-.questions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 22px; }
-.questions button { background: transparent; color: var(--muted); border: 1px solid #c9d4c5; border-radius: 2rem; padding: 7px 12px; font-size: 13px; font-weight: 550; }
-.questions button:hover { border-color: var(--leaf); }
-.questions button[aria-pressed=true] { background: #daebc9; border-color: #b5cca4; color: #21402e; }
-#example-response { margin-top: 20px; border-top: 1px solid var(--rule); padding-top: 21px; }
-.question { color: var(--ink); font-weight: 650; }
-.response { color: var(--muted); margin: 7px 0 15px; line-height: 1.55; }
+.questions { display: flex; flex-wrap: wrap; gap: 8px; border-top: 1px solid var(--rule); padding-top: 16px; margin-top: 12px; }
+.questions button { max-width: 100%; min-height: 40px; text-align: left; background: transparent; color: var(--ink); border: 1px solid #bacab4; border-radius: 18px; padding: 8px 14px; font-size: 14px; line-height: 1.4; }
+.questions button:hover { background: var(--wash); border-color: var(--leaf); }
+.questions .restart { border-color: transparent; text-decoration: underline; text-underline-offset: 3px; color: var(--muted); font-size: 13px; }
+#example-response { max-height: 24rem; overflow-y: auto; margin-top: 18px; padding: 15px 8px 8px; border-top: 1px solid var(--rule); }
+.exchange { display: grid; gap: 12px; }
+.exchange + .exchange { margin-top: 20px; }
+.speaker { display: block; color: var(--muted); font-size: 12px; line-height: 1.5; font-weight: 650; margin-bottom: 3px; }
+.question { justify-self: end; max-width: 88%; padding: 10px 14px; border-radius: 16px 16px 4px 16px; background: #e1ecd8; line-height: 1.45; }
+.reply { max-width: 95%; }
+.response { color: var(--ink); line-height: 1.55; }
+.reply .source { margin-top: 5px; }
 summary { cursor: pointer; list-style: none; }
 summary::-webkit-details-marker { display: none; }
 .source summary, .faq-list summary { display: flex; align-items: center; gap: 10px; }
@@ -221,17 +226,19 @@ footer { border-top: 1px solid var(--rule); }
     </section>
     <section id="assistente" class="showcase" aria-labelledby="titulo-assistente">
       <div class="wrap showcase-inner">
-        <div class="showcase-copy"><p class="eyebrow"><i aria-hidden="true"></i> Como funciona</p><h2 id="titulo-assistente">Do seu documento <br>à <em>resposta.</em></h2><p>Escolha uma pergunta para explorar um prontuário fictício. Abra a fonte para conferir o trecho que sustenta a resposta.</p></div>
+        <div class="showcase-copy"><p class="eyebrow"><i aria-hidden="true"></i> Como funciona</p><h2 id="titulo-assistente">Do seu documento <br>à <em>resposta.</em></h2><p>Continue a conversa com uma das perguntas sugeridas. O Elo consulta os documentos de um prontuário fictício e mostra onde encontrou cada informação.</p></div>
         <div class="example">
           <div class="example-head"><span><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCIgZmlsbD0ibm9uZSI+PHJlY3QgeD0iMSIgeT0iMSIgd2lkdGg9IjQ2IiBoZWlnaHQ9IjQ2IiByeD0iMTQiIGZpbGw9IiMxODNkMmYiLz48ZyBzdHJva2U9IiNjMmVlOTEiIHN0cm9rZS13aWR0aD0iMi44Ij48ZWxsaXBzZSBjeD0iMjQiIGN5PSIyNCIgcng9IjciIHJ5PSIxNSIgdHJhbnNmb3JtPSJyb3RhdGUoLTQzIDI0IDI0KSIvPjxlbGxpcHNlIGN4PSIyNCIgY3k9IjI0IiByeD0iNyIgcnk9IjE1IiB0cmFuc2Zvcm09InJvdGF0ZSg0MyAyNCAyNCkiLz48L2c+PC9zdmc+Cg==" alt="" width="30" height="30"> Pergunte ao Elo</span><small>Exemplo fictício</small></div>
-          <div class="questions" aria-label="Perguntas de exemplo" role="group" hidden>
-            <button type="button" data-example="exame" aria-pressed="true">Último exame</button><button type="button" data-example="pendencia" aria-pressed="false">Pendências</button><button type="button" data-example="consulta" aria-pressed="false">Próxima consulta</button>
+          <div id="example-response" role="region" aria-label="Histórico da conversa de exemplo" tabindex="0">
+            <div class="exchange">
+              <p class="question"><span class="speaker">Você</span><span class="message">Tenho uma consulta de retorno. Onde vai ser?</span></p>
+              <div class="reply">
+                <p class="response" tabindex="-1"><span class="speaker">Elo</span><span class="message">Seu retorno está marcado para a Clínica Jardim, no consultório 2.</span></p>
+                <details class="source"><summary><span class="file-icon" aria-hidden="true"></span><span>Fonte · Agendamento de retorno</span></summary><p>“Local: Clínica Jardim, consultório 2.”</p></details>
+              </div>
+            </div>
           </div>
-          <div id="example-response" aria-live="polite" aria-atomic="true">
-            <p class="question">O que consta no meu hemograma?</p>
-            <p class="response">O laudo registra hemoglobina de 13,8 g/dL e hematócrito de 41%.</p>
-            <details class="source"><summary><span class="file-icon" aria-hidden="true"></span><span>Fonte · Hemograma de acompanhamento</span></summary><p>“Hemoglobina: 13,8 g/dL”<br>“Hematócrito: 41 %”</p></details>
-          </div>
+          <div class="questions" role="group" aria-label="Continuar a conversa" hidden></div>
         </div>
       </div>
     </section>
@@ -259,42 +266,97 @@ footer { border-top: 1px solid var(--rule); }
     return;
   }
 
-  const examples = {
-    exame: {
-      question: 'O que consta no meu hemograma?',
-      answer: 'O laudo registra hemoglobina de 13,8 g/dL e hematócrito de 41%.',
-      source: 'Hemograma de acompanhamento',
-      excerpt: '“Hemoglobina: 13,8 g/dL”\n“Hematócrito: 41 %”'
+  const conversation = {
+    horario: {
+      question: 'E que horas eu tenho que estar lá?',
+      answer: 'O horário no comprovante é 14h30.',
+      source: 'Agendamento de retorno',
+      excerpt: '“Horário do retorno: 14h30.”',
+      next: ['protocolo', 'pendencia']
+    },
+    protocolo: {
+      question: 'Qual é o protocolo dessa consulta?',
+      answer: 'Tem, sim. O protocolo do seu retorno é JAR-619.',
+      source: 'Agendamento de retorno',
+      excerpt: '“Protocolo do retorno: JAR-619.”',
+      next: ['pendencia', 'hemograma']
     },
     pendencia: {
-      question: 'Qual exame ainda está pendente?',
-      answer: 'A ultrassonografia está agendada na Unidade Horizonte. O laudo ainda precisa ser anexado ao prontuário.',
+      question: 'Ainda falta algum laudo?',
+      answer: 'Falta o da ultrassonografia. O exame aparece como agendado e o laudo ainda não foi anexado.',
       source: 'Ultrassonografia agendada',
-      excerpt: '“Exame agendado na Unidade Horizonte. O laudo ainda não foi anexado.”'
+      excerpt: '“Exame agendado na Unidade Horizonte. O laudo ainda não foi anexado.”',
+      next: ['unidade', 'hemograma']
     },
-    consulta: {
-      question: 'Onde será minha consulta de retorno?',
-      answer: 'O comprovante indica a Clínica Jardim, consultório 2. O horário registrado é 14h30.',
-      source: 'Agendamento de retorno',
-      excerpt: '“Horário do retorno: 14h30.”\n“Local: Clínica Jardim, consultório 2.”'
+    unidade: {
+      question: 'Onde vai ser esse exame?',
+      answer: 'A ultrassonografia está marcada na Unidade Horizonte.',
+      source: 'Ultrassonografia agendada',
+      excerpt: '“Exame agendado na Unidade Horizonte.”',
+      next: ['hemograma']
+    },
+    hemograma: {
+      question: 'E o meu hemograma, já saiu?',
+      answer: 'Já saiu, sim. O laudo registra hemoglobina de 13,8 g/dL e hematócrito de 41%.',
+      source: 'Hemograma de acompanhamento',
+      excerpt: '“Hemoglobina: 13,8 g/dL”\n“Hematócrito: 41 %”',
+      next: ['coleta']
+    },
+    coleta: {
+      question: 'Qual foi o protocolo dessa coleta?',
+      answer: 'Encontrei no comprovante da coleta do hemograma. O protocolo é ELO-4827.',
+      source: 'Comprovante de coleta',
+      excerpt: '“Protocolo da coleta: ELO-4827.”',
+      next: []
     }
   };
+
   const controls = document.querySelector('.questions');
-  const result = document.querySelector('#example-response');
-  controls.hidden = false;
-  controls.addEventListener('click', event => {
-    const selected = event.target.closest('button[data-example]');
-    if (!selected || selected.getAttribute('aria-pressed') === 'true') return;
-    for (const button of controls.querySelectorAll('button')) {
-      button.setAttribute('aria-pressed', String(button === selected));
+  const history = document.querySelector('#example-response');
+  const initialExchange = history.querySelector('.exchange');
+  const firstOptions = ['horario', 'pendencia'];
+
+  function showOptions(options) {
+    controls.replaceChildren();
+    for (const id of options) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = conversation[id].question;
+      button.addEventListener('click', () => addExchange(conversation[id]));
+      controls.append(button);
     }
-    const example = examples[selected.dataset.example];
-    result.querySelector('.question').textContent = example.question;
-    result.querySelector('.response').textContent = example.answer;
-    result.querySelector('details').open = false;
-    result.querySelector('summary span:last-child').textContent = 'Fonte · ' + example.source;
-    result.querySelector('details p').textContent = example.excerpt;
-  });
+    if (history.childElementCount > 1) {
+      const reset = document.createElement('button');
+      reset.type = 'button';
+      reset.className = 'restart';
+      reset.textContent = 'Recomeçar conversa';
+      reset.addEventListener('click', () => {
+        history.replaceChildren(initialExchange);
+        initialExchange.querySelector('details').open = false;
+        history.scrollTop = 0;
+        showOptions(firstOptions);
+        controls.firstElementChild.focus();
+      });
+      controls.append(reset);
+    }
+  }
+
+  function addExchange(turn) {
+    const exchange = initialExchange.cloneNode(true);
+    const answer = exchange.querySelector('.response');
+    exchange.querySelector('.question .message').textContent = turn.question;
+    answer.querySelector('.message').textContent = turn.answer;
+    exchange.querySelector('details').open = false;
+    exchange.querySelector('summary span:last-child').textContent = 'Fonte · ' + turn.source;
+    exchange.querySelector('details p').textContent = turn.excerpt;
+    history.append(exchange);
+    showOptions(turn.next);
+    history.scrollTop = history.scrollHeight;
+    answer.focus({preventScroll: true});
+  }
+
+  showOptions(firstOptions);
+  controls.hidden = false;
 })();
 
 </script>

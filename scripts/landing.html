@@ -23,17 +23,19 @@
     <!-- hero -->
     <section id="assistente" class="showcase" aria-labelledby="titulo-assistente">
       <div class="wrap showcase-inner">
-        <div class="showcase-copy"><p class="eyebrow"><i aria-hidden="true"></i> Como funciona</p><h2 id="titulo-assistente">Do seu documento <br>à <em>resposta.</em></h2><p>Escolha uma pergunta para explorar um prontuário fictício. Abra a fonte para conferir o trecho que sustenta a resposta.</p></div>
+        <div class="showcase-copy"><p class="eyebrow"><i aria-hidden="true"></i> Como funciona</p><h2 id="titulo-assistente">Do seu documento <br>à <em>resposta.</em></h2><p>Continue a conversa com uma das perguntas sugeridas. O Elo consulta os documentos de um prontuário fictício e mostra onde encontrou cada informação.</p></div>
         <div class="example">
           <div class="example-head"><span><img src="elo.svg" alt="" width="30" height="30"> Pergunte ao Elo</span><small>Exemplo fictício</small></div>
-          <div class="questions" aria-label="Perguntas de exemplo" role="group" hidden>
-            <button type="button" data-example="exame" aria-pressed="true">Último exame</button><button type="button" data-example="pendencia" aria-pressed="false">Pendências</button><button type="button" data-example="consulta" aria-pressed="false">Próxima consulta</button>
+          <div id="example-response" role="region" aria-label="Histórico da conversa de exemplo" tabindex="0">
+            <div class="exchange">
+              <p class="question"><span class="speaker">Você</span><span class="message">Tenho uma consulta de retorno. Onde vai ser?</span></p>
+              <div class="reply">
+                <p class="response" tabindex="-1"><span class="speaker">Elo</span><span class="message">Seu retorno está marcado para a Clínica Jardim, no consultório 2.</span></p>
+                <details class="source"><summary><span class="file-icon" aria-hidden="true"></span><span>Fonte · Agendamento de retorno</span></summary><p>“Local: Clínica Jardim, consultório 2.”</p></details>
+              </div>
+            </div>
           </div>
-          <div id="example-response" aria-live="polite" aria-atomic="true">
-            <p class="question">O que consta no meu hemograma?</p>
-            <p class="response">O laudo registra hemoglobina de 13,8 g/dL e hematócrito de 41%.</p>
-            <details class="source"><summary><span class="file-icon" aria-hidden="true"></span><span>Fonte · Hemograma de acompanhamento</span></summary><p>“Hemoglobina: 13,8 g/dL”<br>“Hematócrito: 41 %”</p></details>
-          </div>
+          <div class="questions" role="group" aria-label="Continuar a conversa" hidden></div>
         </div>
       </div>
     </section>
