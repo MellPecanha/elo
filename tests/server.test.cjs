@@ -26,6 +26,15 @@ test('a página pública leva ao aplicativo e o prontuário exige sessão',async
   const script = landing.text.match(/<script>([\s\S]*?)<\/script>/)[1];
   const hash = require('node:crypto').createHash('sha256').update(script).digest('base64');
   assert.ok(landing.headers['Content-Security-Policy'].includes("'sha256-"+hash+"'"));
+  const twin = await get('/gemeo.html');
+  assert.equal(twin.status, 200);
+  assert.match(twin.text, /id="twin-view"><img src="data:image\/webp;base64,/);
+  const twinScripts = [...twin.text.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  assert.equal(twinScripts.length, 3);
+  for (const [,code] of twinScripts) {
+    const hash = require('node:crypto').createHash('sha256').update(code).digest('base64');
+    assert.ok(twin.headers['Content-Security-Policy'].includes("'sha256-"+hash+"'"));
+  }
   const index=await get('/app');
   assert.equal((await get('/app?demo=1')).text,index.text);
   assert.equal((await get('/index.html')).text,landing.text);

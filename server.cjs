@@ -6,7 +6,7 @@ const {createApi} = require('./api.cjs');
 
 const demoReports = new Set(['demo/01-titular-divergente.txt', 'demo/02-hemograma-lia.txt']);
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.txt': 'text/plain' };
-const files = new Set(['landing.html','landing.css','landing.js','index.html','paciente.html','app.js','style.css','elo.svg','avatar.js','avatar.css','rotina.js','rotina.css','data.js','conta.js','conta.css','clinica.js','clinica.css','conversa.js','conversa.css']);
+const files = new Set(['landing.html','landing.css','landing.js','index.html','gemeo.html','paciente.html','app.js','style.css','elo.svg','avatar.js','avatar.css','rotina.js','rotina.css','data.js','conta.js','conta.css','clinica.js','clinica.css','conversa.js','conversa.css']);
 function createApp({dbPath}) {
   const api=createApi({dbPath});
   const handler=(req,res)=>{
@@ -23,9 +23,9 @@ function createApp({dbPath}) {
     fs.readFile(path.join(__dirname,file),(err,bytes)=>{
       if(err)return res.writeHead(500).end();
       let scriptPolicy = "'self'";
-      if(isLanding) {
-        const script = bytes.toString('utf8').match(/<script>([\s\S]*?)<\/script>/);
-        if(script) scriptPolicy += " 'sha256-" + createHash('sha256').update(script[1]).digest('base64') + "'";
+      if(isLanding || file==='gemeo.html') {
+        const scripts = bytes.toString('utf8').matchAll(/<script>([\s\S]*?)<\/script>/g);
+        for(const script of scripts) scriptPolicy += " 'sha256-" + createHash('sha256').update(script[1]).digest('base64') + "'";
       }
       res.setHeader('Content-Security-Policy', `default-src 'self'; script-src ${scriptPolicy}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`);
       if(demoReports.has(file))res.setHeader('Content-Disposition','attachment; filename="'+path.basename(file)+'"');
