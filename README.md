@@ -10,7 +10,7 @@ No macOS, abra **Abrir Elo.command**. O inicializador abre o navegador e mantém
 npm start
 ```
 
-Abra **http://127.0.0.1:4173**. Em **Criar conta**, informe nome, CPF e uma senha com pelo menos dez caracteres. O CPF passa pela validação dos dígitos verificadores. O cadastro é autodeclarado. Use dados fictícios na apresentação.
+Abra **http://127.0.0.1:4173**. Em **Criar conta**, informe nome, CPF e uma senha com pelo menos dez caracteres. O CPF passa pela validação dos dígitos verificadores. O cadastro é autodeclarado. Use dados fictícios para testar.
 
 Para experimentar, clique em **Preencher login de teste** e depois em **Entrar**. O Elo prepara uma conta de teste com CPF e senha próprios, quatro semanas de hábitos e um prontuário fictício com documentos e pendências.
 
@@ -18,10 +18,11 @@ Para experimentar, clique em **Preencher login de teste** e depois em **Entrar**
 
 1. Acesse **Prontuário → Novo registro**. Escolha exame, cirurgia, medicamento, consulta, alergia ou nota clínica. Preencha título, data e situação. Em **Anotações e origem**, indique o que consta no documento ou quem relatou a informação.
 2. Adicione até três arquivos por registro. PDF, PNG, JPEG e TXT são aceitos, até 4 MiB cada. Em **Exame**, o Elo lê o arquivo antes de salvar e mostra o nome cadastral, a identificação encontrada e a evidência de resultado. Um anexo novo com outro titular identificado precisa ser removido. Um documento ilegível, parcial, administrativo ou de titular ambíguo pode ser guardado em revisão.
-3. Depois de entrar, use o **Assistente do prontuário** na página inicial. Pergunte “Quais exames precisam de revisão?”, “Resuma meu último exame” ou “Quais são minhas pendências?”. As fontes abrem o registro correspondente. O assistente apresenta valores de anexos de exame apenas quando a conferência confirma titular e resultado. Documentos em revisão continuam localizáveis por nome. Os indicadores de hábitos ficam em **Visão geral**.
+3. Na página inicial, o **Assistente do prontuário** destaca um documento para revisar ou um registro pendente. **Revisar documento** abre o anexo e mostra o motivo. Pergunte “Resuma meu último exame” ou “Quais registros estão pendentes?”. As fontes abrem o registro ou o anexo citado. Os indicadores de hábitos ficam em **Visão geral**.
 4. A conferência usa um classificador Naive Bayes local, treinado com exemplos sintéticos em português, combinado com identificação de campos e trechos. O nome considerado é o informado no cadastro, independentemente do apelido escolhido para o painel. A classificação reconhece padrões documentais e tem cobertura limitada a formatos conhecidos. **Compatível** indica coincidência de nome e presença de dados de exame. A avaliação de autenticidade e a interpretação clínica cabem aos profissionais responsáveis.
 5. TXT e PDFs com camada de texto são lidos localmente. O Poppler pode ser indicado em `PDFTOTEXT_BIN`. No macOS, o servidor também pode usar Apple Vision para fotos e páginas digitalizadas, com as ferramentas de linha de comando do Xcode para compilar o leitor local. A conferência considera até 12 páginas e 50 mil caracteres. Quando a leitura é parcial ou indisponível, o arquivo segue para revisão e o original fica disponível. É possível escolher **Conferir novamente** no prontuário.
 6. Os anexos de exames já salvos são conferidos ao abrir o prontuário ou o assistente. Use **Sair** para encerrar a sessão e limpar a conversa em memória.
+7. Após salvar um laudo compatível, clique em **Comparar com meu exame anterior**. O Elo procura o mesmo indicador em laudos conferidos de datas anteriores. A comparação reconhece hemoglobina em g/dL, hematócrito em % e glicemia em mg/dL, distinguindo quando o laudo especifica jejum. A resposta mostra as datas registradas no prontuário, os valores e as duas fontes. Se faltar uma medida comparável, o assistente explica o que conseguiu localizar.
 
 
 ## Armazenamento

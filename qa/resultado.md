@@ -35,3 +35,7 @@ O QA avaliou os controles e o destino das citações. O download nativo e a apar
 Em uma conta descartável, um agente de usuário encontrou o assistente na entrada da aplicação. Pela interface, anexou um TXT com o nome do cadastro e uma medida de glicemia, um arquivo de outra pessoa e um comprovante de coleta. O primeiro teste revelou que um laudo curto com a unidade mg/dL podia ficar em revisão. Após o ajuste no classificador, o agente repetiu o fluxo. A prévia mostrou a medida, impediu salvar o arquivo com titular divergente e marcou o comprovante para revisão. O chat citou o laudo e abriu o evento correspondente.
 
 Os testes do servidor verificam que a prévia não grava anexos, uma gravação com titular divergente é recusada integralmente e as consultas continuam isoladas por conta. A extração de texto foi confirmada em TXT e PDF; o ambiente gráfico não permitiu validar uma leitura positiva de foto pelo Apple Vision.
+
+## Comparação de laudos
+
+Em uma sessão DOM com SQLite descartável, o teste confirmou o bloqueio de um laudo de outro titular e a navegação de cada citação até o anexo correspondente. Os dois valores de hemoglobina exibidos coincidiram com os trechos das respectivas fontes.
