@@ -1,6 +1,7 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
+const {createHash} = require('node:crypto');
 const {createApi} = require('./api.cjs');
 
 const demoReports = new Set(['demo/01-titular-divergente.txt', 'demo/02-hemograma-lia.txt']);
@@ -16,11 +17,17 @@ function createApp({dbPath}) {
     if(!/^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(req.headers.host||'')) return res.writeHead(403).end();
     const pathname=req.url.split('?')[0];
     if(pathname.startsWith('/api/')) return api(req,res);
-    res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
-    const file=pathname==='/app' ? 'paciente.html' : pathname.slice(1)||'index.html';
+    const isLanding = ['/', '/index.html', '/landing.html'].includes(pathname);
+    const file = isLanding ? 'index.html' : pathname === '/app' ? 'paciente.html' : pathname.slice(1);
     if(!['GET','HEAD'].includes(req.method)||!(files.has(file)||demoReports.has(file))) return res.writeHead(404).end();
     fs.readFile(path.join(__dirname,file),(err,bytes)=>{
       if(err)return res.writeHead(500).end();
+      let scriptPolicy = "'self'";
+      if(isLanding) {
+        const script = bytes.toString('utf8').match(/<script>([\s\S]*?)<\/script>/);
+        if(script) scriptPolicy += " 'sha256-" + createHash('sha256').update(script[1]).digest('base64') + "'";
+      }
+      res.setHeader('Content-Security-Policy', `default-src 'self'; script-src ${scriptPolicy}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`);
       if(demoReports.has(file))res.setHeader('Content-Disposition','attachment; filename="'+path.basename(file)+'"');
       res.writeHead(200,{'Content-Type':types[path.extname(file)]+(file.endsWith('.webp')?'':'; charset=utf-8')});
       res.end(req.method==='HEAD'?undefined:bytes);

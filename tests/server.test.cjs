@@ -20,10 +20,12 @@ test('a página pública leva ao aplicativo e o prontuário exige sessão',async
   assert.equal(landing.status,200);
   assert.match(landing.text,/href=["']\/app["']/);
   assert.match(landing.text,/href=["']\/app\?demo=1["']/);
-  for(const file of ['landing.css','landing.js']) {
-    assert.ok(landing.text.includes(file),file);
-    assert.equal((await get('/'+file)).status,200,file);
-  }
+  assert.doesNotMatch(landing.text, /rel="stylesheet"|<script[^>]+src=|<img[^>]+src="(?!data:)/);
+  assert.match(landing.text, /<style>[\s\S]*\.hero-art/);
+  assert.match(landing.text, /src="data:image\/webp;base64,UklGR/);
+  const script = landing.text.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const hash = require('node:crypto').createHash('sha256').update(script).digest('base64');
+  assert.ok(landing.headers['Content-Security-Policy'].includes("'sha256-"+hash+"'"));
   const illustration=await get('/landing-elos.webp');
   assert.equal(illustration.status,200);
   assert.equal(illustration.headers['Content-Type'],'image/webp');
