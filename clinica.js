@@ -30,11 +30,24 @@
     const identity={match:'Nome correspondente',mismatch:'Nome diferente do cadastro',missing:'Nome do paciente não identificado',ambiguous:'Identificação parcial ou ambígua'};
     const data={found:'Há dados de exame no arquivo.',missing:'Não foi identificado um resultado de exame.',unreadable:'Não foi possível ler o conteúdo do arquivo.'};
     const method={ocr:'Reconhecimento de texto (OCR)',pdf:'Texto do PDF',text:'Texto do arquivo',unreadable:'Leitura indisponível'};
-    return `<div class="cl-review cl-review-${html(review.status)}"><strong>${html(titles[review.status])}</strong>
+    return `<div class="cl-review cl-review-${html(review.status)}"><small>Conferência automática</small><strong>${html(titles[review.status])}</strong>
       <p>${html(identity[review.identity])}. ${html(data[review.data])}</p>
       <dl><div><dt>Nome no cadastro</dt><dd>${html(review.patientName)}</dd></div><div><dt>Nome no arquivo</dt><dd>${html(review.documentName||'Não identificado')}</dd></div></dl>
       ${review.evidence && review.identity==='match' ? '<blockquote>'+html(review.evidence)+'</blockquote>' : ''}
       <small>${html(method[review.method]||'Texto do arquivo')}${review.complete===false && review.data!=='unreadable'?' · Leitura parcial':''}</small></div>`;
+  }
+
+  function acceptancePanel(file,index) {
+    if(file.acceptance){
+      const {acceptedBy,acceptedAt}=file.acceptance;
+      const when=new Date(acceptedAt).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});
+      return `<div class="cl-acceptance"><strong>Aceite pessoal registrado</strong><p>Aceito por ${html(acceptedBy)} em <time datetime="${html(acceptedAt)}">${html(when)}</time>.</p></div>`;
+    }
+    if(file.review?.status!=='review')return '';
+    return `<details class="cl-acceptance"><summary>Aceitar documento</summary>
+      <p>Confira o arquivo original. Ao confirmar, você declara que este documento é seu e que deseja mantê-lo no prontuário. A conferência automática continuará indicando revisão necessária.</p>
+      <button type="button" class="primary" data-accept="${index}" aria-label="Confirmar aceite de ${html(file.name)}">Confirmar aceite</button>
+      <p class="cl-error" role="alert"></p></details>`;
   }
 
   async function render(host,{sourceId,fileId}={}) {
@@ -115,6 +128,21 @@
           try{await api(pathFor(r.id),{method:'DELETE',revision:r.revision});if(!page.isConnected)return;
             opened=null;announce('Registro excluído.');await reload();}
           catch(err){announce(err.message);confirm.querySelectorAll('button').forEach(b=>b.disabled=false);}
+        }else if(el.hasAttribute('data-accept')){
+          const att=r.attachments[Number(el.dataset.accept)];
+          const error=el.parentElement.querySelector('[role=alert]');
+          error.textContent='';
+          el.disabled=true;el.textContent='Registrando aceite…';
+          try{
+            await api('/files/'+encodeURIComponent(att.id)+'/accept',{method:'POST',body:{}});
+            if(!list.isConnected)return;
+            if(opened===id)focusedFile=String(att.id);
+            announce('Aceite pessoal registrado.');await reload();
+          }catch(err){
+            error.textContent=err.message;
+            el.disabled=false;el.textContent='Confirmar aceite';
+            if(el.isConnected)el.focus();
+          }
         }else if(el.hasAttribute('data-recheck')){
           const att=r.attachments[Number(el.dataset.recheck)];
           el.disabled=true;el.textContent='Conferindo…';
@@ -130,7 +158,7 @@
     function detail(r) {
       const compare=r.type==='exam' && r.attachments.some(a=>a.review?.status==='compatible');
       return `${compare?`<a class="primary cl-compare" href="#chat/comparar/${encodeURIComponent(r.id)}">Comparar com meu exame anterior</a>`:''}<h3>Anotações e origem</h3><p class="cl-notes">${html(r.notes || 'Nenhuma anotação informada.')}</p>
-        <h3>Documentos anexados</h3>${r.attachments.length?`<ul class="cl-files">${r.attachments.map((a,i)=>`<li data-file-id="${html(a.id)}" tabindex="-1" aria-label="${html(a.name)}"><div><strong>${html(a.name)}</strong><small>${fileSize(a.size)}</small>${r.type==='exam'?reviewPanel(a.review):''}${a.text ? `<details class="cl-transcript" ${String(a.id)===focusedFile?'open':''}><summary>Ler texto extraído</summary><p class="cl-notes">${html(a.text)}</p></details>` : '<small>Sem texto extraído. Consulte o arquivo original.</small>'}</div><button class="secondary" data-download="${i}" aria-label="Baixar ${html(a.name)}">${ui.icon('download',15)} Baixar</button>${r.type==='exam' && a.review?.status!=='compatible'?'<button type="button" class="cl-recheck" data-recheck="'+i+'">Conferir novamente</button>':''}</li>`).join('')}</ul>`:'<p>Nenhum anexo.</p>'}
+        <h3>Documentos anexados</h3>${r.attachments.length?`<ul class="cl-files">${r.attachments.map((a,i)=>`<li data-file-id="${html(a.id)}" tabindex="-1" aria-label="${html(a.name)}"><div><strong>${html(a.name)}</strong><small>${fileSize(a.size)}</small>${r.type==='exam'?reviewPanel(a.review):''}${a.text ? `<details class="cl-transcript" ${String(a.id)===focusedFile?'open':''}><summary>Ler texto extraído</summary><p class="cl-notes">${html(a.text)}</p></details>` : '<small>Sem texto extraído. Consulte o arquivo original.</small>'}${r.type==='exam'?acceptancePanel(a,i):''}</div><button class="secondary" data-download="${i}" aria-label="Baixar ${html(a.name)}">${ui.icon('download',15)} Baixar</button>${r.type==='exam' && a.review?.status!=='compatible'?'<button type="button" class="cl-recheck" data-recheck="'+i+'">Conferir novamente</button>':''}</li>`).join('')}</ul>`:'<p>Nenhum anexo.</p>'}
         <div class="cl-actions"><button class="secondary" data-edit>Editar registro</button><button class="cl-text" data-delete>Excluir registro</button></div><div class="cl-confirm" hidden><p>Excluir este registro e todos os anexos?</p><button class="secondary" data-cancel>Cancelar</button><button class="cl-danger" data-confirm>Confirmar exclusão</button></div>`;
     }
     function edit(record) {
@@ -165,7 +193,7 @@
       function showFiles(){
         const exam=fields.type.value==='exam';
         form.querySelector('[type=submit]').disabled=exam && attachments.some(a=>a.checking || a.checkError || a.review?.status==='mismatch');
-        files.innerHTML=attachments.length?`<ul class="cl-files">${attachments.map((a,i)=>`<li><div><strong>${html(a.name)}</strong><small>${fileSize(a.size)}</small>${exam ? (a.checking?'<p role="status">Conferindo nome e dados do exame…</p>':a.checkError?'<p class="cl-error" role="alert">'+html(a.checkError)+'</p><button type="button" class="secondary" data-review-retry="'+i+'">Tentar novamente</button>':reviewPanel(a.review)):''}${exam && a.review?.status==='mismatch'?'<p class="cl-error">Remova este anexo para salvar o registro.</p>':''}</div><button type="button" class="cl-text" data-remove="${i}" aria-label="Remover ${html(a.name)}">Remover</button></li>`).join('')}</ul>`:'';
+        files.innerHTML=attachments.length?`<ul class="cl-files">${attachments.map((a,i)=>`<li><div><strong>${html(a.name)}</strong><small>${fileSize(a.size)}</small>${exam ? (a.checking?'<p role="status">Conferindo nome e dados do exame…</p>':a.checkError?'<p class="cl-error" role="alert">'+html(a.checkError)+'</p><button type="button" class="secondary" data-review-retry="'+i+'">Tentar novamente</button>':reviewPanel(a.review)):''}${exam && a.review?.status==='review' && !a.acceptance?'<p class="cl-accept-hint">Depois de salvar, abra “Aceitar documento” para registrar que este exame é seu.</p>':''}${exam && a.review?.status==='mismatch'?'<p class="cl-error">Remova este anexo para salvar o registro.</p>':''}</div><button type="button" class="cl-text" data-remove="${i}" aria-label="Remover ${html(a.name)}">Remover</button></li>`).join('')}</ul>`:'';
       }
       files.onclick=e=>{const retry=e.target.closest('[data-review-retry]');if(retry){checkFile(attachments[Number(retry.dataset.reviewRetry)]);return;}const remove=e.target.closest('[data-remove]');if(remove){attachments.splice(Number(remove.dataset.remove),1);showFiles();fields.files.focus();}};
       showFiles();if(fields.type.value==='exam')attachments.forEach(checkFile);

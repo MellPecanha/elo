@@ -44,13 +44,34 @@
     if(check.data!=='found') reasons.push('Dados de exame sem confirmação.');
     return reasons.join(' ') || 'Anexo em revisão.';
   }
+  function needsPatientReview(file) {
+    if(file.review?.status==='mismatch' || file.review?.identity==='mismatch') return true;
+    return !file.acceptance && Boolean(examNote(file));
+  }
   function sourceFor(r,a,terms=[],limit=1) {
     const note = a && r.type==='exam' ? examNote(a) : '';
     const text=a ? a.text : r.notes;
     return {id:r.id,fileId:a?.id||null,title:r.title,file:a?.name||'',date:dated(r.date),type:types[r.type]?.[0] || 'Registro',status:statuses[r.status] || 'Registrado',
-      reviewNote:note,quote:note ? '' : excerpt(text,terms,limit),unreadable:!!a&&!String(text||'').trim()};
+      acceptedByPatient:Boolean(a?.acceptance),reviewNote:note,quote:note ? '' : excerpt(text,terms,limit),unreadable:!!a&&!String(text||'').trim()};
   }
   function reviewAnswer(q,records){
+    const documents=/\b(?:documentos?|laudos?|exames?|arquivos?|anexos?)\b/.test(q);
+    if(/\b(?:como|onde)\b.*\b(?:aceitar|aceito)\b/.test(q) && documents)
+      return blank('Abra o documento em revisão no Prontuário e escolha “Aceitar documento”. O aceite fica registrado no seu nome.');
+    const accepted=documents && /\b(?:aceitei|aceit[oa]s?)\b/.test(q);
+    const awaitingAcceptance=documents && /\b(?:faltam?|pendentes?|precis[oa]|aguardando)\b.*\b(?:aceitar|aceite)\b|\bnao (?:foram aceitos|aceitei)\b/.test(q);
+    if(accepted || awaitingAcceptance){
+      const sources=[];
+      for(const r of records.filter(record=>record.type==='exam')){
+        for(const a of r.attachments || []){
+          if(awaitingAcceptance ? a.review?.status==='review' && !a.acceptance : a.acceptance)
+            sources.push({...sourceFor(r,a),quote:''});
+        }
+      }
+      return {message:awaitingAcceptance
+        ? (sources.length?'Estes documentos aguardam a sua decisão. Abra uma fonte para conferir o arquivo.':'Não encontrei documentos aguardando seu aceite.')
+        : (sources.length?'Estes são os documentos que você aceitou no prontuário.':'Ainda não encontrei documentos que você tenha aceitado no prontuário.'),sources};
+    }
     if(!/revisao|revisar|divergen|incompativ|compative|compativel|conferid|aguard.*conferencia/.test(q)) return null;
     if(!/exame|laudo|arquivo|anexo|documento|conferid|compativ|divergen/.test(q)) return null;
     const divergent=/divergen/.test(q);
@@ -60,6 +81,7 @@
       for(const a of r.attachments || []){
         const note=examNote(a);
         if(divergent ? a.review?.identity!=='mismatch' : open!==Boolean(note)) continue;
+        if(open && !needsPatientReview(a)) continue;
         sources.push({...sourceFor(r,a),quote:''});
       }
     }
@@ -273,7 +295,7 @@
       : files ? 'Achei os documentos abaixo em '+listed+'.'
       : 'Achei '+listed+(titles.length>3?' e outros registros':'')+'.';
     if(sources.length===1 && sources[0].reviewNote){
-      message='Achei o arquivo '+sources[0].file+'. Ele ainda precisa de conferência. Você pode abrir o original aqui.';
+      message='Achei o arquivo '+sources[0].file+'. '+sources[0].reviewNote+(sources[0].acceptedByPatient?' Seu aceite está registrado.':' Você pode abrir o original aqui.');
     }else if(sources.length===1 && sources[0].unreadable){
       message='Localizei o anexo. O conteúdo visual não tem texto disponível para consulta.';
     }else if(sources.length===1){
@@ -356,6 +378,7 @@
           const link=el('a','ec-link',source.file || source.title);
           link.href='#clinical/'+encodeURIComponent(source.id)+(source.fileId?'/'+encodeURIComponent(source.fileId):'');
           section.append(link,el('small','ec-meta',[source.file?'Documento anexado':'Registro do prontuário',source.type,source.file ? source.title : '',source.date,source.status].filter(Boolean).join(' · ')));
+          if(source.acceptedByPatient)section.append(el('small','ec-meta','Aceito por você no prontuário'));
           if(source.reviewNote) section.append(el('p','ec-review',source.reviewNote));
           if(source.quote) section.append(el('blockquote','ec-quote',source.quote));
           else if(source.unreadable && !source.reviewNote) section.append(el('p','ec-meta','Arquivo sem texto disponível para resumo. Abra o registro para consultar o original.'));
@@ -425,7 +448,7 @@
       if(!current()) return;
       // Within each priority the API returns the most recent record first.
       const reviews=records.filter(r=>r.type==='exam').flatMap(record=>
-        record.attachments.filter(file=>examNote(file)).map(file=>({record,file})));
+        record.attachments.filter(needsPatientReview).map(file=>({record,file})));
       const review=reviews.find(({file})=>file.review?.identity==='mismatch') || reviews[0];
       const record=review?.record || records.filter(r=>r.status==='pending').sort((a,b)=>a.date.localeCompare(b.date))[0];
       if(!record)return;

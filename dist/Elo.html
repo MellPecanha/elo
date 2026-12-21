@@ -340,6 +340,11 @@ dialog{color:var(--ink);padding:0;width:min(480px,calc(100% - 26px));max-height:
 .cl-review-wait,.cl-recheck{font-size:.8rem}.cl-recheck{background:none;border:0;text-decoration:underline;text-underline-offset:2px;color:var(--pine);padding:6px}
 .cl-compare{display:inline-flex;margin-bottom:16px}
 .cl-files [data-file-id]:focus{outline:2px solid var(--pine);outline-offset:2px}
+.cl-acceptance{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.cl-acceptance summary{width:fit-content;padding:5px 0;color:var(--pine);font-size:.9rem;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.cl-acceptance .primary{margin-top:8px}
+.cl-acceptance .cl-error{color:#8b392e}
+.cl-accept-hint{font-size:.85rem;line-height:1.5;color:var(--pine)}
 
 </style>
   <style>
@@ -720,11 +725,24 @@ dialog{color:var(--ink);padding:0;width:min(480px,calc(100% - 26px));max-height:
     const identity={match:'Nome correspondente',mismatch:'Nome diferente do cadastro',missing:'Nome do paciente não identificado',ambiguous:'Identificação parcial ou ambígua'};
     const data={found:'Há dados de exame no arquivo.',missing:'Não foi identificado um resultado de exame.',unreadable:'Não foi possível ler o conteúdo do arquivo.'};
     const method={ocr:'Reconhecimento de texto (OCR)',pdf:'Texto do PDF',text:'Texto do arquivo',unreadable:'Leitura indisponível'};
-    return `<div class="cl-review cl-review-${html(review.status)}"><strong>${html(titles[review.status])}</strong>
+    return `<div class="cl-review cl-review-${html(review.status)}"><small>Conferência automática</small><strong>${html(titles[review.status])}</strong>
       <p>${html(identity[review.identity])}. ${html(data[review.data])}</p>
       <dl><div><dt>Nome no cadastro</dt><dd>${html(review.patientName)}</dd></div><div><dt>Nome no arquivo</dt><dd>${html(review.documentName||'Não identificado')}</dd></div></dl>
       ${review.evidence && review.identity==='match' ? '<blockquote>'+html(review.evidence)+'</blockquote>' : ''}
       <small>${html(method[review.method]||'Texto do arquivo')}${review.complete===false && review.data!=='unreadable'?' · Leitura parcial':''}</small></div>`;
+  }
+
+  function acceptancePanel(file,index) {
+    if(file.acceptance){
+      const {acceptedBy,acceptedAt}=file.acceptance;
+      const when=new Date(acceptedAt).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'});
+      return `<div class="cl-acceptance"><strong>Aceite pessoal registrado</strong><p>Aceito por ${html(acceptedBy)} em <time datetime="${html(acceptedAt)}">${html(when)}</time>.</p></div>`;
+    }
+    if(file.review?.status!=='review')return '';
+    return `<details class="cl-acceptance"><summary>Aceitar documento</summary>
+      <p>Confira o arquivo original. Ao confirmar, você declara que este documento é seu e que deseja mantê-lo no prontuário. A conferência automática continuará indicando revisão necessária.</p>
+      <button type="button" class="primary" data-accept="${index}" aria-label="Confirmar aceite de ${html(file.name)}">Confirmar aceite</button>
+      <p class="cl-error" role="alert"></p></details>`;
   }
 
   async function render(host,{sourceId,fileId}={}) {
@@ -805,6 +823,21 @@ dialog{color:var(--ink);padding:0;width:min(480px,calc(100% - 26px));max-height:
           try{await api(pathFor(r.id),{method:'DELETE',revision:r.revision});if(!page.isConnected)return;
             opened=null;announce('Registro excluído.');await reload();}
           catch(err){announce(err.message);confirm.querySelectorAll('button').forEach(b=>b.disabled=false);}
+        }else if(el.hasAttribute('data-accept')){
+          const att=r.attachments[Number(el.dataset.accept)];
+          const error=el.parentElement.querySelector('[role=alert]');
+          error.textContent='';
+          el.disabled=true;el.textContent='Registrando aceite…';
+          try{
+            await api('/files/'+encodeURIComponent(att.id)+'/accept',{method:'POST',body:{}});
+            if(!list.isConnected)return;
+            if(opened===id)focusedFile=String(att.id);
+            announce('Aceite pessoal registrado.');await reload();
+          }catch(err){
+            error.textContent=err.message;
+            el.disabled=false;el.textContent='Confirmar aceite';
+            if(el.isConnected)el.focus();
+          }
         }else if(el.hasAttribute('data-recheck')){
           const att=r.attachments[Number(el.dataset.recheck)];
           el.disabled=true;el.textContent='Conferindo…';
@@ -820,7 +853,7 @@ dialog{color:var(--ink);padding:0;width:min(480px,calc(100% - 26px));max-height:
     function detail(r) {
       const compare=r.type==='exam' && r.attachments.some(a=>a.review?.status==='compatible');
       return `${compare?`<a class="primary cl-compare" href="#chat/comparar/${encodeURIComponent(r.id)}">Comparar com meu exame anterior</a>`:''}<h3>Anotações e origem</h3><p class="cl-notes">${html(r.notes || 'Nenhuma anotação informada.')}</p>
-        <h3>Documentos anexados</h3>${r.attachments.length?`<ul class="cl-files">${r.attachments.map((a,i)=>`<li data-file-id="${html(a.id)}" tabindex="-1" aria-label="${html(a.name)}"><div><strong>${html(a.name)}</strong><small>${fileSize(a.size)}</small>${r.type==='exam'?reviewPanel(a.review):''}${a.text ? `<details class="cl-transcript" ${String(a.id)===focusedFile?'open':''}><summary>Ler texto extraído</summary><p class="cl-notes">${html(a.text)}</p></details>` : '<small>Sem texto extraído. Consulte o arquivo original.</small>'}</div><button class="secondary" data-download="${i}" aria-label="Baixar ${html(a.name)}">${ui.icon('download',15)} Baixar</button>${r.type==='exam' && a.review?.status!=='compatible'?'<button type="button" class="cl-recheck" data-recheck="'+i+'">Conferir novamente</button>':''}</li>`).join('')}</ul>`:'<p>Nenhum anexo.</p>'}
+        <h3>Documentos anexados</h3>${r.attachments.length?`<ul class="cl-files">${r.attachments.map((a,i)=>`<li data-file-id="${html(a.id)}" tabindex="-1" aria-label="${html(a.name)}"><div><strong>${html(a.name)}</strong><small>${fileSize(a.size)}</small>${r.type==='exam'?reviewPanel(a.review):''}${a.text ? `<details class="cl-transcript" ${String(a.id)===focusedFile?'open':''}><summary>Ler texto extraído</summary><p class="cl-notes">${html(a.text)}</p></details>` : '<small>Sem texto extraído. Consulte o arquivo original.</small>'}${r.type==='exam'?acceptancePanel(a,i):''}</div><button class="secondary" data-download="${i}" aria-label="Baixar ${html(a.name)}">${ui.icon('download',15)} Baixar</button>${r.type==='exam' && a.review?.status!=='compatible'?'<button type="button" class="cl-recheck" data-recheck="'+i+'">Conferir novamente</button>':''}</li>`).join('')}</ul>`:'<p>Nenhum anexo.</p>'}
         <div class="cl-actions"><button class="secondary" data-edit>Editar registro</button><button class="cl-text" data-delete>Excluir registro</button></div><div class="cl-confirm" hidden><p>Excluir este registro e todos os anexos?</p><button class="secondary" data-cancel>Cancelar</button><button class="cl-danger" data-confirm>Confirmar exclusão</button></div>`;
     }
     function edit(record) {
@@ -855,7 +888,7 @@ dialog{color:var(--ink);padding:0;width:min(480px,calc(100% - 26px));max-height:
       function showFiles(){
         const exam=fields.type.value==='exam';
         form.querySelector('[type=submit]').disabled=exam && attachments.some(a=>a.checking || a.checkError || a.review?.status==='mismatch');
-        files.innerHTML=attachments.length?`<ul class="cl-files">${attachments.map((a,i)=>`<li><div><strong>${html(a.name)}</strong><small>${fileSize(a.size)}</small>${exam ? (a.checking?'<p role="status">Conferindo nome e dados do exame…</p>':a.checkError?'<p class="cl-error" role="alert">'+html(a.checkError)+'</p><button type="button" class="secondary" data-review-retry="'+i+'">Tentar novamente</button>':reviewPanel(a.review)):''}${exam && a.review?.status==='mismatch'?'<p class="cl-error">Remova este anexo para salvar o registro.</p>':''}</div><button type="button" class="cl-text" data-remove="${i}" aria-label="Remover ${html(a.name)}">Remover</button></li>`).join('')}</ul>`:'';
+        files.innerHTML=attachments.length?`<ul class="cl-files">${attachments.map((a,i)=>`<li><div><strong>${html(a.name)}</strong><small>${fileSize(a.size)}</small>${exam ? (a.checking?'<p role="status">Conferindo nome e dados do exame…</p>':a.checkError?'<p class="cl-error" role="alert">'+html(a.checkError)+'</p><button type="button" class="secondary" data-review-retry="'+i+'">Tentar novamente</button>':reviewPanel(a.review)):''}${exam && a.review?.status==='review' && !a.acceptance?'<p class="cl-accept-hint">Depois de salvar, abra “Aceitar documento” para registrar que este exame é seu.</p>':''}${exam && a.review?.status==='mismatch'?'<p class="cl-error">Remova este anexo para salvar o registro.</p>':''}</div><button type="button" class="cl-text" data-remove="${i}" aria-label="Remover ${html(a.name)}">Remover</button></li>`).join('')}</ul>`:'';
       }
       files.onclick=e=>{const retry=e.target.closest('[data-review-retry]');if(retry){checkFile(attachments[Number(retry.dataset.reviewRetry)]);return;}const remove=e.target.closest('[data-remove]');if(remove){attachments.splice(Number(remove.dataset.remove),1);showFiles();fields.files.focus();}};
       showFiles();if(fields.type.value==='exam')attachments.forEach(checkFile);
@@ -945,13 +978,34 @@ dialog{color:var(--ink);padding:0;width:min(480px,calc(100% - 26px));max-height:
     if(check.data!=='found') reasons.push('Dados de exame sem confirmação.');
     return reasons.join(' ') || 'Anexo em revisão.';
   }
+  function needsPatientReview(file) {
+    if(file.review?.status==='mismatch' || file.review?.identity==='mismatch') return true;
+    return !file.acceptance && Boolean(examNote(file));
+  }
   function sourceFor(r,a,terms=[],limit=1) {
     const note = a && r.type==='exam' ? examNote(a) : '';
     const text=a ? a.text : r.notes;
     return {id:r.id,fileId:a?.id||null,title:r.title,file:a?.name||'',date:dated(r.date),type:types[r.type]?.[0] || 'Registro',status:statuses[r.status] || 'Registrado',
-      reviewNote:note,quote:note ? '' : excerpt(text,terms,limit),unreadable:!!a&&!String(text||'').trim()};
+      acceptedByPatient:Boolean(a?.acceptance),reviewNote:note,quote:note ? '' : excerpt(text,terms,limit),unreadable:!!a&&!String(text||'').trim()};
   }
   function reviewAnswer(q,records){
+    const documents=/\b(?:documentos?|laudos?|exames?|arquivos?|anexos?)\b/.test(q);
+    if(/\b(?:como|onde)\b.*\b(?:aceitar|aceito)\b/.test(q) && documents)
+      return blank('Abra o documento em revisão no Prontuário e escolha “Aceitar documento”. O aceite fica registrado no seu nome.');
+    const accepted=documents && /\b(?:aceitei|aceit[oa]s?)\b/.test(q);
+    const awaitingAcceptance=documents && /\b(?:faltam?|pendentes?|precis[oa]|aguardando)\b.*\b(?:aceitar|aceite)\b|\bnao (?:foram aceitos|aceitei)\b/.test(q);
+    if(accepted || awaitingAcceptance){
+      const sources=[];
+      for(const r of records.filter(record=>record.type==='exam')){
+        for(const a of r.attachments || []){
+          if(awaitingAcceptance ? a.review?.status==='review' && !a.acceptance : a.acceptance)
+            sources.push({...sourceFor(r,a),quote:''});
+        }
+      }
+      return {message:awaitingAcceptance
+        ? (sources.length?'Estes documentos aguardam a sua decisão. Abra uma fonte para conferir o arquivo.':'Não encontrei documentos aguardando seu aceite.')
+        : (sources.length?'Estes são os documentos que você aceitou no prontuário.':'Ainda não encontrei documentos que você tenha aceitado no prontuário.'),sources};
+    }
     if(!/revisao|revisar|divergen|incompativ|compative|compativel|conferid|aguard.*conferencia/.test(q)) return null;
     if(!/exame|laudo|arquivo|anexo|documento|conferid|compativ|divergen/.test(q)) return null;
     const divergent=/divergen/.test(q);
@@ -961,6 +1015,7 @@ dialog{color:var(--ink);padding:0;width:min(480px,calc(100% - 26px));max-height:
       for(const a of r.attachments || []){
         const note=examNote(a);
         if(divergent ? a.review?.identity!=='mismatch' : open!==Boolean(note)) continue;
+        if(open && !needsPatientReview(a)) continue;
         sources.push({...sourceFor(r,a),quote:''});
       }
     }
@@ -1174,7 +1229,7 @@ dialog{color:var(--ink);padding:0;width:min(480px,calc(100% - 26px));max-height:
       : files ? 'Achei os documentos abaixo em '+listed+'.'
       : 'Achei '+listed+(titles.length>3?' e outros registros':'')+'.';
     if(sources.length===1 && sources[0].reviewNote){
-      message='Achei o arquivo '+sources[0].file+'. Ele ainda precisa de conferência. Você pode abrir o original aqui.';
+      message='Achei o arquivo '+sources[0].file+'. '+sources[0].reviewNote+(sources[0].acceptedByPatient?' Seu aceite está registrado.':' Você pode abrir o original aqui.');
     }else if(sources.length===1 && sources[0].unreadable){
       message='Localizei o anexo. O conteúdo visual não tem texto disponível para consulta.';
     }else if(sources.length===1){
@@ -1257,6 +1312,7 @@ dialog{color:var(--ink);padding:0;width:min(480px,calc(100% - 26px));max-height:
           const link=el('a','ec-link',source.file || source.title);
           link.href='#clinical/'+encodeURIComponent(source.id)+(source.fileId?'/'+encodeURIComponent(source.fileId):'');
           section.append(link,el('small','ec-meta',[source.file?'Documento anexado':'Registro do prontuário',source.type,source.file ? source.title : '',source.date,source.status].filter(Boolean).join(' · ')));
+          if(source.acceptedByPatient)section.append(el('small','ec-meta','Aceito por você no prontuário'));
           if(source.reviewNote) section.append(el('p','ec-review',source.reviewNote));
           if(source.quote) section.append(el('blockquote','ec-quote',source.quote));
           else if(source.unreadable && !source.reviewNote) section.append(el('p','ec-meta','Arquivo sem texto disponível para resumo. Abra o registro para consultar o original.'));
@@ -1326,7 +1382,7 @@ dialog{color:var(--ink);padding:0;width:min(480px,calc(100% - 26px));max-height:
       if(!current()) return;
       // Within each priority the API returns the most recent record first.
       const reviews=records.filter(r=>r.type==='exam').flatMap(record=>
-        record.attachments.filter(file=>examNote(file)).map(file=>({record,file})));
+        record.attachments.filter(needsPatientReview).map(file=>({record,file})));
       const review=reviews.find(({file})=>file.review?.identity==='mismatch') || reviews[0];
       const record=review?.record || records.filter(r=>r.status==='pending').sort((a,b)=>a.date.localeCompare(b.date))[0];
       if(!record)return;

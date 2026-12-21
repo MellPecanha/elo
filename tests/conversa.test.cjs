@@ -74,6 +74,22 @@ test('pergunta sobre um resultado cita o laudo confirmado sem listar o comprovan
   assert.deepEqual(response.sources.filter(s=>s.file).map(s=>s.file),['laudo.txt']);
 });
 
+test('o aceite encerra a pendência do paciente e preserva os limites da conferência automática',()=>{
+  const scan={id:'aceito',name:'coleta.txt',text:'Dado inconclusivo 47391',review:{status:'review',identity:'missing',data:'missing'},acceptance:{acceptedBy:'Lia',acceptedAt:'2026-12-21T13:00:00Z'}};
+  const pending={...scan,id:'aberto',name:'outro.txt',acceptance:null};
+  const mismatch={...scan,id:'divergente',name:'outro-titular.txt',review:{status:'mismatch',identity:'mismatch',data:'found'}};
+  const rows=[{...records[0],attachments:[scan,pending,mismatch]}];
+  const list=q=>answer(q,rows).sources.map(s=>s.fileId);
+  assert.deepEqual(list('Quais documentos eu aceitei?'),['aceito','divergente']);
+  assert.deepEqual(list('Quais documentos faltam aceitar?'),['aberto']);
+  assert.deepEqual(list('Quais exames precisam de revisão?'),['aberto','divergente']);
+  assert.deepEqual(list('Quais exames foram conferidos?'),[]);
+  assert.deepEqual(list('Encontre 47391'),[]);
+  const reply=answer('Resuma coleta.txt',rows);
+  assert.match(reply.message,/aceite está registrado/);
+  assert.equal(reply.sources[0].quote,'');
+});
+
 test('acompanha a conversa sobre o retorno e cita somente o agendamento escolhido',()=>{
   const appointment={id:'visit',type:'consultation',title:'Consulta de retorno',status:'pending',date:'2099-04-19',notes:'Retorno agendado.',attachments:[
     {id:'booking',name:'retorno.txt',text:'Local: Clínica Jardim, consultório 2.\nHorário do retorno: 14h30.\nProtocolo do retorno: JAR-619.'}

@@ -52,3 +52,8 @@
 .cl-review-wait,.cl-recheck{font-size:.8rem}.cl-recheck{background:none;border:0;text-decoration:underline;text-underline-offset:2px;color:var(--pine);padding:6px}
 .cl-compare{display:inline-flex;margin-bottom:16px}
 .cl-files [data-file-id]:focus{outline:2px solid var(--pine);outline-offset:2px}
+.cl-acceptance{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.cl-acceptance summary{width:fit-content;padding:5px 0;color:var(--pine);font-size:.9rem;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.cl-acceptance .primary{margin-top:8px}
+.cl-acceptance .cl-error{color:#8b392e}
+.cl-accept-hint{font-size:.85rem;line-height:1.5;color:var(--pine)}
