@@ -22,5 +22,12 @@ test('a página inicial entrega os recursos da área autenticada e exige sessão
   const assets=[...index.text.matchAll(/(?:src|href)="([^"#]+\.(?:css|js|svg))"/g)].map(m=>m[1]);
   assert.ok(assets.includes('conta.js') && assets.includes('clinica.js') && assets.includes('conversa.js'));
   for(const file of assets)assert.equal((await get('/'+file)).status,200,file);
+  for(const [file,patient] of [['01-titular-divergente.txt','Rafael Moraes Vale'],['02-hemograma-lia.txt','Lia Nunes Prado']]){
+    const report=await get('/demo/'+file);
+    assert.equal(report.status,200);
+    assert.equal(report.headers['Content-Disposition'],'attachment; filename="'+file+'"');
+    assert.ok(report.text.includes('Paciente: '+patient));
+  }
+  assert.equal((await get('/demo/README.md')).status,404);
   assert.equal((await get('/api/records')).status,401);
 });

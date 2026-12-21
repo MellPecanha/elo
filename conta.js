@@ -101,7 +101,7 @@
       const cpf=newTestCpf();
       let result;
       try {
-        result=await request('/register',{method:'POST',body:{name:'Paciente de teste',cpf,password,session:false,demoData:true}},false);
+        result=await request('/register',{method:'POST',body:{name:'Lia Nunes Prado',cpf,password,session:false,demoData:true}},false);
       } catch(error) {
         if(error.status===409 && attempt<2) continue;
         throw error;
@@ -125,6 +125,7 @@
       ${register?'<small>Use pelo menos 10 caracteres.</small>':''}
       <p class="auth-message" role="status" aria-live="polite"></p><button class="primary" type="submit">${register?'Criar conta':'Entrar'}</button>
       ${register?'':'<button class="secondary" type="button" data-test-login>Preencher login de teste</button>'}</form>
+      ${register?'':'<details class="auth-demo-files" hidden><summary>Baixar laudos fictícios para o teste</summary><ul><li><a download href="/demo/01-titular-divergente.txt">Laudo de outro titular (.txt)</a></li><li><a download href="/demo/02-hemograma-lia.txt">Hemograma de Lia (.txt)</a></li></ul></details>'}
       <p class="auth-switch">${register?'Já tem uma conta?':'Primeiro acesso?'} <button type="button">${register?'Entrar':'Criar conta'}</button></p></div></div></section>`;
     const form=main.querySelector('form'), status=form.querySelector('.auth-message');
     status.textContent=message;
@@ -145,6 +146,7 @@
         if(!form.isConnected) return;
         form.elements.cpf.value=credentials.cpf;
         form.elements.password.value=credentials.password;
+        main.querySelector('.auth-demo-files').hidden=false;
         status.textContent='Dados de teste preenchidos. Clique em Entrar.';
       }catch(error){status.textContent=error.message;}
       finally{setBusy(false);}

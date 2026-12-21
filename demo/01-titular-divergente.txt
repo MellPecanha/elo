@@ -1,0 +1,4 @@
+Laudo laboratorial fictício para demonstração
+Paciente: Rafael Moraes Vale
+Hemoglobina: 14,7 g/dL
+Origem: laboratório fictício da Unidade Horizonte.

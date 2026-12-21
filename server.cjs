@@ -3,7 +3,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {createApi} = require('./api.cjs');
 
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
+const demoReports = new Set(['demo/01-titular-divergente.txt', 'demo/02-hemograma-lia.txt']);
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.txt': 'text/plain' };
 const files = new Set(['index.html','app.js','style.css','elo.svg','avatar.js','avatar.css','rotina.js','rotina.css','data.js','conta.js','conta.css','clinica.js','clinica.css','conversa.js','conversa.css']);
 function createApp({dbPath}) {
   const api=createApi({dbPath});
@@ -17,9 +18,10 @@ function createApp({dbPath}) {
     if(pathname.startsWith('/api/')) return api(req,res);
     res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
     const file=pathname.slice(1)||'index.html';
-    if(!['GET','HEAD'].includes(req.method)||!files.has(file)) return res.writeHead(404).end();
+    if(!['GET','HEAD'].includes(req.method)||!(files.has(file)||demoReports.has(file))) return res.writeHead(404).end();
     fs.readFile(path.join(__dirname,file),(err,bytes)=>{
       if(err)return res.writeHead(500).end();
+      if(demoReports.has(file))res.setHeader('Content-Disposition','attachment; filename="'+path.basename(file)+'"');
       res.writeHead(200,{'Content-Type':types[path.extname(file)]+'; charset=utf-8'});
       res.end(req.method==='HEAD'?undefined:bytes);
     });

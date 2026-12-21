@@ -1,0 +1,4 @@
+Laudo laboratorial fictício para demonstração
+Paciente: Lia Nunes Prado
+Hemoglobina: 14,2 g/dL
+Origem: laboratório fictício da Unidade Horizonte.
