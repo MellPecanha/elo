@@ -1,30 +1,84 @@
-.ec-chat{max-width:940px;margin-inline:auto;background:var(--paper);border:1px solid var(--line);border-radius:18px;overflow:hidden}
-.ec-bar,.ec-form,.ec-suggestions,.ec-log{padding-inline:clamp(16px,3vw,32px)}
-.ec-bar{padding-block:20px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
-.ec-bar h2{font-size:19px;letter-spacing:-.035em}.ec-bar p,.ec-meta,.ec-form small{font-size:13px;color:var(--muted);line-height:1.5}.ec-bar p{margin-top:4px}
-.ec-log{padding-block:22px;max-height:min(62vh,600px);overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere}
-.ec-intro{font-size:23px;letter-spacing:-.04em;font-weight:570;margin:18px 0 5px}
-.ec-turn+.ec-turn{margin-top:23px}.ec-human{margin-left:auto;padding:10px 14px;max-width:85%;width:fit-content;background:#e5efdb;border-radius:14px 14px 3px 14px;font-size:14px;line-height:1.5}
-.ec-reply{padding-top:14px;max-width:75ch}.ec-answer,.ec-quote{font-size:14px;line-height:1.55}
-.ec-source{margin-top:10px;padding:10px 14px;background:#f4f6ef;border-radius:9px}.ec-link{font-size:14px;font-weight:640;color:var(--pine);text-decoration:underline;text-underline-offset:3px}
-.ec-meta{display:block;margin:3px 0}.ec-quote{white-space:pre-line;margin:6px 0;color:#314536}.ec-suggestions{display:flex;flex-wrap:wrap;gap:6px;padding-block:10px 18px}
-.ec-prompt{background:transparent;border:1px solid var(--line);padding:7px 10px;border-radius:20px;color:var(--pine);font-size:12px;font-weight:570}.ec-prompt:hover{background:#f1f5eb}
-.ec-form{display:grid;gap:7px;border-top:1px solid var(--line);padding-block:16px}.ec-form label{font-weight:600;font-size:14px}.ec-entry{display:flex;gap:8px}.ec-entry input{width:100%;min-width:0;border:1px solid #acb6aa;background:var(--paper);border-radius:8px;padding:11px 12px}.ec-chat button:disabled{opacity:.5;cursor:default}.ec-error{font-size:14px;color:#944233}
-.ec-chat{max-width:880px;margin-block:clamp(0px,3vh,38px);border-radius:22px}
-.ec-bar{align-items:center;padding:clamp(24px,4vw,48px);background:#203e2e;color:#eef5e6}
-.ec-bar h1{font-size:clamp(1.8rem,4vw,2.75rem);letter-spacing:-.052em}
-.ec-bar p{color:#cedeC7;margin-top:9px;font-size:15px}
-.ec-chat [hidden],.ec-log:empty{display:none}
-.ec-form,.ec-log,.ec-suggestions{padding-inline:clamp(16px,4vw,42px)}
-.ec-form{padding-block:25px 15px;gap:12px}.ec-form label{font-size:18px;letter-spacing:-.025em}
-.ec-entry input{font-size:16px}.ec-entry button{min-width:80px}
-.ec-log{max-height:min(45vh,420px)}.ec-suggestions{padding-block:2px 25px}
-.ec-prompt{padding:9px 13px;text-align:left}
-.ec-review{color:#745018;background:#fbf0d7;padding:6px 9px;border-radius:6px;font-size:13px;line-height:1.4;margin-top:5px}
-@media(max-width:460px){.ec-entry{flex-wrap:wrap}.ec-entry input{flex:1 1 100%}.ec-entry button{width:100%}.ec-chat{border-radius:14px}.ec-bar{padding:20px 16px}.ec-form{padding-top:18px}}
-.ec-needs-review{background:#fbf0d7;color:#6a4b1f;border-color:#dfcc9f}.ec-needs-review:hover{background:#f3e5c4}
-.ec-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.ec-add-exam{padding:9px 14px;border-radius:9px;border:1px solid #86a48c;color:#f0f7e9;font-weight:600;font-size:13px}
-.ec-add-exam:hover{background:#385940}
-.ec-attention{margin:0 clamp(16px,4vw,42px) 18px;padding:13px 16px;background:#fbf4e5;border-inline-start:3px solid #ab823d;border-radius:5px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.ec-attention div{min-width:0;flex:1 1 200px}.ec-attention h2{font-size:.78rem;font-weight:600;color:#715426;margin:0 0 4px}.ec-attention strong{font-size:.92rem;overflow-wrap:anywhere}.ec-attention p{font-size:.81rem;line-height:1.45;color:#665b43;margin-top:4px}
+.ec-chat {
+  --chat-gutter:clamp(16px,4vw,40px);
+  max-width:880px;
+  margin:0 auto;
+  overflow:hidden;
+  background:var(--paper);
+  border:1px solid #d4ded2;
+  border-radius:22px;
+  box-shadow:0 12px 38px #253e2f0b;
+}
+.ec-chat [hidden]{display:none}
+.ec-bar,.ec-identity,.ec-actions,.ec-entry,.ec-add-exam{display:flex;align-items:center}
+.ec-bar{padding:19px var(--chat-gutter);background:#203e30;color:#f7faef;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.ec-identity{gap:12px}
+.ec-avatar{display:block;border:1px solid #7e9c76;border-radius:15px}
+.ec-bar h1{font-size:28px;letter-spacing:-.045em}
+.ec-bar p{margin-top:3px;font-size:13px;color:#d5e3d2}
+.ec-actions{gap:8px;flex-wrap:wrap}
+.ec-clear,.ec-add-exam{min-height:38px;font-size:13px;color:#f4faee;background:transparent}
+.ec-add-exam{gap:5px;padding:6px 12px;border:1px solid #789582;border-radius:24px;font-weight:600}
+.ec-add-exam span{font-size:19px;line-height:1}
+.ec-clear{border:0;padding:5px 9px;text-decoration:underline;text-underline-offset:3px}
+.ec-add-exam:hover,.ec-clear:hover{background:#355342;border-radius:24px}
+.ec-thread{
+  height:clamp(240px,47vh,540px);
+  height:clamp(240px,47dvh,540px);
+  overflow-y:auto;
+  overflow-wrap:anywhere;
+  padding:24px var(--chat-gutter);
+  background:#f3f5ee;
+}
+.ec-thread:focus-visible{outline:2px solid #638548;outline-offset:-3px}
+.ec-greeting,.ec-reply,.ec-human{width:fit-content;max-width:min(90%,65ch)}
+.ec-sender{display:block;font-size:12px;font-weight:650;color:#546658;margin:0 8px 5px}
+.ec-bubble{padding:12px 16px;font-size:15px;line-height:1.55;background:#fffefa;color:#24392e;border:1px solid #d8e0d4;border-radius:4px 17px 17px 17px}
+.ec-turn{margin-top:22px}
+.ec-human{margin-left:auto}
+.ec-human .ec-sender{text-align:right}
+.ec-human .ec-bubble{background:#dcebd0;border-color:#cfdfc4;border-radius:17px 4px 17px 17px}
+.ec-reply{margin-top:13px}
+.ec-answer,.ec-quote{white-space:pre-line}
+.ec-attention{margin:12px 0 0 8px;max-width:60ch;padding:4px 12px;border-left:2px solid #ae8c51}
+.ec-attention h2{font-size:12px;font-weight:600;color:#705725}
+.ec-attention strong{display:block;margin-top:3px;font-size:14px}
+.ec-attention p,.ec-meta{font-size:13px;line-height:1.5;color:#536358;margin-top:3px}
+.ec-attention a{display:inline-block;padding:4px 0}
+.ec-link,.ec-sources summary{font-size:13px;font-weight:620;color:var(--pine);text-underline-offset:3px}
+.ec-link{text-decoration:underline}
+.ec-sources{margin-top:9px;border-top:1px solid var(--line);padding-top:7px}
+.ec-source{padding:8px 0 2px}
+.ec-source+.ec-source{margin-top:8px;border-top:1px solid var(--line)}
+.ec-meta{display:block}
+.ec-quote{margin:6px 0;padding-left:10px;border-left:2px solid #c5d8bd;font-size:14px}
+.ec-review{margin-top:7px;padding:7px 10px;background:#fbf0d7;color:#735021;border-radius:7px;font-size:13px}
+.ec-waiting,.ec-error{margin-top:12px;color:var(--muted);font-size:14px}
+.ec-error{color:#944233}
+.ec-compose{border-top:1px solid var(--line);padding:12px var(--chat-gutter) 16px}
+.ec-ideas{margin:0 2px 9px}
+.ec-ideas summary{width:fit-content;font-size:13px;color:var(--pine);padding:4px 0}
+.ec-suggestions{display:flex;flex-wrap:wrap;gap:6px;margin:7px 0 12px}
+.ec-prompt{background:var(--paper);border:1px solid var(--line);padding:8px 12px;border-radius:18px;text-align:left;font-size:13px;color:var(--pine)}
+.ec-prompt:hover{background:#eef4e7}
+.ec-entry{padding:5px;gap:5px;border:1px solid #a6b7a8;border-radius:27px;background:white}
+.ec-entry:focus-within{outline:2px solid #69865c;outline-offset:1px}
+.ec-entry input{flex:1;min-width:0;border:0;outline:0;padding:8px 10px;background:transparent;font-size:16px}
+.ec-send{display:grid;place-items:center;flex:none;width:42px;height:42px;border:0;border-radius:50%;background:var(--pine);color:white}
+.ec-send:hover{background:#376548}
+.ec-chat button:disabled{opacity:.55;cursor:default}
+.ec-form small{display:block;text-align:center;margin-top:9px;color:var(--muted);font-size:12px;line-height:1.45}
+.ec-sr{position:absolute;width:1px;height:1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+@media(max-width:540px){
+  .ec-chat{border-radius:15px}
+  .ec-bar{padding-block:13px;gap:10px}
+  .ec-identity{gap:8px}
+  .ec-avatar{width:37px;height:37px;border-radius:12px}
+  .ec-bar h1{font-size:22px}
+  .ec-bar p{font-size:12px}
+  .ec-actions{gap:3px}
+  .ec-add-exam,.ec-clear{font-size:12px}
+  .ec-thread{padding-block:17px;height:clamp(210px,43dvh,420px)}
+  .ec-greeting,.ec-reply,.ec-human{max-width:95%}
+  .ec-bubble{padding:10px 13px}
+}

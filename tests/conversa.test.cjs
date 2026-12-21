@@ -73,3 +73,38 @@ test('pergunta sobre um resultado cita o laudo confirmado sem listar o comprovan
   const response=answer('Qual foi o resultado da minha glicemia?',rows);
   assert.deepEqual(response.sources.filter(s=>s.file).map(s=>s.file),['laudo.txt']);
 });
+
+test('acompanha a conversa sobre o retorno e cita somente o agendamento escolhido',()=>{
+  const appointment={id:'visit',type:'consultation',title:'Consulta de retorno',status:'pending',date:'2099-04-19',notes:'Retorno agendado.',attachments:[
+    {id:'booking',name:'retorno.txt',text:'Local: Clínica Jardim, consultório 2.\nHorário do retorno: 14h30.\nProtocolo do retorno: JAR-619.'}
+  ]};
+  const other={...appointment,id:'old',date:'2000-01-01',attachments:[{id:'old-booking',name:'anterior.txt',text:'Protocolo: ANT-123.'}]};
+  const rows=[appointment,other,...records];
+  let reply=answer('Oi, você pode me dizer quando é minha próxima consulta?',rows);
+  assert.match(reply.message,/19\/04\/2099/);
+  for(const [question,expected] of [['E onde vai ser?',/Clínica Jardim/],['E que horas?',/14h30/],['Qual é o protocolo?',/JAR-619/],['De onde veio isso?',/retorno.txt/]]){
+    reply=answer(question,rows,reply.sources);
+    assert.match(reply.message,expected);
+    assert.deepEqual(reply.sources.map(s=>s.fileId),['booking']);
+  }
+  assert.deepEqual(answer('E quando?',rows).sources,[]);
+  assert.equal(answer('Obrigada, Elo!',[]).social,true);
+  assert.equal(answer('Oi! Isso é normal?',rows).social,undefined);
+  assert.deepEqual(answer('Onde vai ser minha consulta sobre joelho?',rows).sources,[]);
+});
+
+test('segue do laudo pendente para o local do exame e aceita mudar de assunto',()=>{
+  const ultrasound={id:'us',type:'exam',title:'Ultrassonografia agendada',date:'2099-06-12',status:'pending',attachments:[],notes:'Exemplo fictício. Exame agendado na Unidade Horizonte. O laudo ainda não foi anexado.'};
+  const rows=[...records,ultrasound];
+  const pending=answer('Ainda falta algum laudo?',rows);
+  assert.deepEqual(pending.sources.map(s=>s.id),['us']);
+  for(const [q,prior] of [['Onde vai ser esse exame?',pending.sources],['Onde vai ser minha ultrassonografia?',[]],['Onde vai ser meu ultrassom?',[]]]){
+    const place=answer(q,rows,prior);
+    assert.match(place.message,/Unidade Horizonte/);
+    assert.deepEqual(place.sources.map(s=>s.id),['us']);
+  }
+  const report=answer('Como está meu hemograma?',rows,pending.sources);
+  assert.match(report.message,/13,4 g\/dL/);
+  assert.deepEqual(report.sources.map(s=>s.fileId),['f1']);
+  assert.doesNotMatch(report.message,/normal|saudável/);
+});

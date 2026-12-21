@@ -19,7 +19,10 @@
   function excerpt(text, terms, limit) {
     const blocks = String(text || '').split(/\n+|(?<=[.!?])\s+(?=[A-ZÀ-Ú0-9])/u)
       .map((content, i) => ({content:content.trim(), i})).filter(item => item.content);
-    for(const b of blocks) b.score = terms.filter(w => normalize(b.content).includes(w)).length;
+    for(const b of blocks) {
+      b.score = terms.filter(w => normalize(b.content).includes(w)).length;
+      if(limit>1 && /^(?:paciente\s*:|.*fict[ií]ci[oa].*demonstra[çc][aã]o)/i.test(b.content)) b.score-=1;
+    }
     const selected = blocks.sort((a,b)=>b.score-a.score || a.i-b.i).slice(0,limit).sort((a,b)=>a.i-b.i);
     return selected.map(b => {
       if(b.content.length <= 380) return b.content;
@@ -121,33 +124,98 @@
     }
     return blank('Não identifiquei no laudo atual uma medida comparável com indicador, valor e unidade. Posso localizar o documento para consulta.');
   }
+  function conversationalQuery(question) {
+    return normalize(question).trim()
+      .replace(/^(?:(?:oi+|ola|bom dia|boa tarde|boa noite|obrigad[oa]|valeu|entendi|certo|ok|elo)\b[\s,!.?]*)+/,'')
+      .replace(/^tudo bem\s*[?!,.]\s*/,'')
+      .replace(/^(?:voce )?(?:pode|consegue|poderia) (?:me )?(?:(?:dizer|contar|mostrar)\s+)?/,'')
+      .replace(/\b(?:por (?:favor|gentileza)|pra mim)\b/g,'').trim();
+  }
+  function smallTalk(question) {
+    const greeting=normalize(question).trim().replace(/[,.!?]+/g,' ').replace(/\s+/g,' ').trim();
+    let message;
+    if (/^(?:(?:oi+|ola|alo|bom dia|boa tarde|boa noite|elo|tudo bem|tudo bom)[ ]*)+$/.test(greeting)) {
+      message='Oi! Posso te ajudar a encontrar algo no seu prontuário. Por onde quer começar?';
+    } else if (/^(?:muito )?(?:obrigad[oa](?: pela ajuda)?|valeu)(?: elo)?$/.test(greeting)) {
+      message='Imagina! Se quiser ver mais alguma coisa, é só me dizer.';
+    } else if (/^(?:ok|entendi|certo|legal|beleza|perfeito)$/.test(greeting)) {
+      message='Combinado. Se quiser, podemos continuar por aqui.';
+    } else if (/^(?:como voce (?:pode|consegue) me ajudar|o que voce (?:faz|pode fazer)|(?:voce )?pode me ajudar)$/.test(greeting)) {
+      message='Posso procurar um exame, ler com você um trecho do laudo ou conferir o que ficou pendente. O que você quer ver primeiro?';
+    }
+    return message ? {...blank(message),social:true} : null;
+  }
   function answer(question, records, previous=[], recordId=null) {
-    const q = normalize(question);
-    if(prohibited.test(q)) return blank('Diagnósticos, interpretação clínica e decisões de tratamento exigem avaliação profissional. Posso localizar o registro ou mostrar o que está escrito no documento.');
+    const q = conversationalQuery(question);
+    if(prohibited.test(normalize(question))) return blank('Posso te mostrar o que o laudo diz. Para entender o que esse resultado significa para a sua saúde, converse com um profissional que acompanhe você.');
+    const social=smallTalk(question);
+    if(social) return social;
     if(!records.length) return blank('Seu prontuário ainda está vazio. Adicione um registro ou anexo na aba Prontuário para consultar aqui.');
     if(recordId || /\bcompar(?:e|ar|a|acao)\b|\b(?:mudou|mudaram|variou|variacao|diferenca|evolucao)\b/.test(q) && /exame|laudo|resultado|hemograma|hemoglobina|hematocrito|glicemia/.test(q)) return compare(q,records,recordId);
     const review=reviewAnswer(q,records);
     if(review) return review;
-    const pending = /pendenc|pendent|em aberto/.test(q);
+    if(/\bfalta(?:m)?\b/.test(q) && /\blaudos?\b/.test(q) && !words(q).some(w=>!['ainda','falta','faltam'].includes(w))){
+      const sources=records.filter(r=>r.type==='exam' && r.status==='pending' && !r.attachments?.length).map(r=>sourceFor(r,null,['laudo']));
+      if(!sources.length) return blank('Não achei um exame pendente sem anexo no seu prontuário.');
+      return {message:'Encontrei '+sources.map(s=>'“'+s.title+'”').join(', ')+'. '+(sources.length===1?'Esse exame está pendente e ainda não tem um documento anexado.':'Esses exames estão pendentes e ainda não têm documentos anexados.'),sources};
+    }
+    const upcoming=/\bproxim[oa]\b/.test(q) && /consulta|exame|cirurgia/.test(q);
+    const pending = upcoming || /pendenc|pendent|em aberto/.test(q);
     const active = /\b(ativ[oa]s?|em uso|em acompanhamento|em andamento|tomo|tomando|em utilizacao)\b/.test(q);
     const finished = /concluid|finalizad|encerrad/.test(q);
-    const summary = /resum/.test(q);
+    const summary = /resum|\bcomo (?:esta|ficou|veio)\b/.test(q);
     const files = /\b(arquivos?|documentos?|anexos?|pdf|txt|png|jpeg|jpg)\b/.test(q);
     const recent = /\b(ultim[oa]|mais recente)\b/.test(q);
-    const first = /\b(primeir[oa]|mais antigo)\b/.test(q);
+    const first = upcoming || /\b(primeir[oa]|mais antigo)\b/.test(q);
     const wantedTypes = Object.keys(types).filter(key=>types[key][1].test(q));
     if(!wantedTypes.length && /\b(tomando|tomo)\b/.test(q)) wantedTypes.push('medication');
     const hasType = wantedTypes.length>0;
-    const terms = [...new Set(words(q))];
-    const follow = /\b(esse|essa|este|esta|dele|dela|nesse|nessa|isso|mesmo|mesma)\b/iu.test(question) || (!terms.length && !hasType && !pending && !active && !finished && !recent && !first && /resum|detalhes|data|resultado/.test(q));
-    const prior = follow && previous.length===1 ? previous[0] : null;
-    if(follow && previous.length>1 && !terms.length && !hasType) return blank('Qual registro você quer consultar? Inclua o título ou o nome do arquivo na pergunta.');
+    const refersBack=/\b(esse|essa|este|dele|dela|desse|dessa|nesse|nessa|disso|isso|mesmo|mesma)\b/.test(q);
+    const phrase=q.replace(/[?!.]+$/,'').trim();
+    const asksDate=/^(?:e )?(?:de )?(?:(?:qual|que) (?:a |o )?(?:data|dia)(?: (?:foi|mesmo))?|quando(?: foi| e| mesmo)?|em que dia(?: foi)?)$/.test(phrase);
+    const asksSource=/^(?:e )?(?:qual (?:e |foi )?a fonte|(?:me )?mostr[ae] a fonte|(?:posso )?ver a fonte|de onde (?:veio|saiu)(?: iss[oa])?|onde (?:voce )?(?:viu|encontrou)(?: iss[oa])?)$/.test(phrase);
+    const asksPlace=/\bonde (?:vai ser|fica|sera|foi marcada)|^(?:e )?(?:o local|onde)$/.test(phrase);
+    const asksTime=/\b(?:que horas|qual (?:e )?o horario)|^(?:e )?o horario$/.test(phrase);
+    const asksProtocol=/^(?:e )?(?:(?:qual (?:e |foi )?)?o )?protocolo(?: mesmo)?$/.test(phrase);
+    const detail=asksPlace || asksTime || asksProtocol;
+    const markerFollow=/^e (?:a |o )?/.test(phrase) && measures.some(m=>phrase.includes(normalize(m.label)));
+    const searchText=q.replace(/\bultrassom\b/g,'ultrassonografia').replace(/\bproxim[oa]\b/g,'').replace(/\bonde (?:vai ser|fica|sera|foi marcada)|\b(?:a )?que horas\b|\b(?:tenho que estar|vai ser|sera) la\b/g,'');
+    const fillers=['desse','dessa','disso','nesse','nessa','la','afinal'];
+    const keywords=words(searchText).filter(w=>!fillers.includes(w));
+    const field=asksPlace?'local':asksTime?'horario':'protocolo';
+    const terms = asksSource || asksDate ? [] : [...new Set(detail ? [field,...keywords] : keywords)];
+    const contextualDetail=detail && !hasType && terms.length===1;
+    const follow = refersBack || asksDate || asksSource || contextualDetail || markerFollow || (!terms.length && !hasType && !pending && !active && !finished && !recent && !first && /resum|detalhes|data|resultado/.test(q));
+    if(asksSource && previous.length){
+      const sources=[];
+      for (const source of previous) {
+        const record=records.find(r=>r.id===source.id);
+        if(!record) continue;
+        const file=source.fileId ? record.attachments?.find(a=>a.id===source.fileId) : null;
+        if(source.fileId && !file) continue;
+        const current=sourceFor(record,file);
+        const content=file ? file.text : record.notes;
+        if(source.quote && !current.reviewNote && String(content || '').includes(source.quote)) current.quote=source.quote;
+        sources.push(current);
+      }
+      if(sources.length) return {message:sources.length===1 ? 'Usei “'+(sources[0].file || sources[0].title)+'”. Você pode abrir a fonte aqui na conversa.' : 'Usei estes registros. Você pode abrir cada fonte aqui na conversa.',sources};
+    }
+    if((asksSource || asksDate || contextualDetail || (detail && refersBack)) && !previous.length) return blank('De qual registro você está falando? Pode me dizer o nome do exame ou da consulta?');
+    if((contextualDetail || markerFollow || asksDate) && previous.length>1 && new Set(previous.map(s=>s.id)).size>1)
+      return blank('Qual registro você quer ver mais de perto? Me diga o título para eu buscar nele.');
+    let prior=null;
+    if(follow && previous.length===1) prior=previous[0];
+    else if(follow && previous.length && new Set(previous.map(s=>s.id)).size===1 && (asksDate || detail || markerFollow)) prior={id:previous[0].id};
+    if(follow && !prior && previous.length>1 && !terms.length && !hasType) return blank('Qual registro você quer consultar? Pode me dizer o título ou o nome do arquivo?');
     if(!terms.length && !hasType && !pending && !files && !summary && !active && !finished && !recent && !first && !prior && !/historico|registros?|prontuario/.test(q)) return blank('Inclua o título de um registro, um nome de arquivo ou um termo para pesquisar no prontuário.');
     const named = new Set(records.flatMap(r=>(r.attachments || [])
       .filter(a=>a.name && q.includes(normalize(a.name)))
       .map(a=>a.id)));
     const hits = [], nameOnly = [];
+    const today=new Date();
+    const localDay=new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().slice(0,10);
     for(const r of records) {
+      if((upcoming && r.date<localDay) || (recent && !pending && r.date>localDay)) continue;
       if((hasType && !wantedTypes.includes(r.type)) || (pending && r.status!=='pending') || (active && r.status!=='active') || (finished && r.status!=='finished') || (prior && r.id!==prior.id)) continue;
       const attachments = r.attachments || [];
       const matchingName = terms.length && attachments.some(a=> terms.every(t=>normalize(a.name).includes(t)));
@@ -161,7 +229,8 @@
         const body=restricted?'':normalize(a ? a.text : r.notes);
         const months = ['janeiro','fevereiro','marco','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
         const searchable = [name,normalize(r.title),body,r.date,dated(r.date),months[Number(r.date.slice(5,7))-1]].join(' ');
-        if(!terms.every(t=>searchable.includes(t))) {
+        const hasLocation=asksPlace && /\b(?:agendad[oa]|marcad[oa]) (?:na|no|em)\b/.test(body);
+        if(!terms.every(t=>searchable.includes(t) || (t==='local' && hasLocation))) {
           if(!named.has(a?.id)) continue;
           if(a.text && !restricted && !summary) {
             nameOnly.push({id:r.id,fileId:a.id,title:r.title,file:a.name,date:dated(r.date),type:types[r.type]?.[0],status:statuses[r.status],quote:'',unreadable:false});
@@ -182,31 +251,48 @@
         if(a && r.type==='exam' && examNote(a))hits.splice(i,1);
       }
     }
-    if(summary && recent && hasType && wantedTypes.includes('exam')){
+    if(summary && (recent && hasType && wantedTypes.includes('exam') || /hemograma/.test(q))){
       // A scheduled exam without a document cannot supply a report summary.
       const documented=hits.filter(hit=>hit.a);
       if(documented.length){
+        const verifiedRecords=new Set(documented.filter(({r,a})=>r.type==='exam' && !examNote(a)).map(({r})=>r.id));
         hits.length=0;
-        for(const item of documented)hits.push(item);
+        for(const item of documented){
+          if(!verifiedRecords.has(item.r.id) || !examNote(item.a)) hits.push(item);
+        }
       }
     }
     const awaitingReview=hit=>Boolean(hit.a && hit.r.type==='exam' && examNote(hit.a));
-    hits.sort((x,y)=> (recent || first ? (first?1:-1)*x.r.date.localeCompare(y.r.date):0) || y.rank-x.rank || y.r.date.localeCompare(x.r.date) || (summary ? awaitingReview(x)-awaitingReview(y) : 0));
+    hits.sort((x,y)=> (recent || first ? (first?1:-1)*x.r.date.localeCompare(y.r.date):0) || (summary ? awaitingReview(x)-awaitingReview(y) : 0) || y.rank-x.rank || y.r.date.localeCompare(x.r.date));
     const limit = (recent || first) ? 1 : 8;
-    const sources = hits.slice(0,limit).map(({r,a})=>sourceFor(r,a,terms,summary?3:1));
-    let message = summary ? 'Resumo por trechos das fontes encontradas.'
-      : pending ? 'Estes registros estão marcados como pendentes.'
-      : files ? 'Encontrei estes documentos no seu prontuário.'
-      : 'Encontrei estas informações no seu prontuário.';
+    const quoteTerms=asksPlace ? ['local','agendado na','agendado no','agendada na','agendada no','marcado na','marcado no','marcada na','marcada no'] : detail ? [field] : terms;
+    const sources = hits.slice(0,limit).map(({r,a})=>sourceFor(r,a,quoteTerms,summary?3:1));
+    const titles=[...new Set(sources.map(s=>s.title))];
+    const listed=titles.slice(0,3).map(title=>'“'+title+'”').join(', ');
+    let message = pending ? 'No seu prontuário, '+listed+(titles.length===1?' aparece como pendente.':' aparecem como pendentes.')
+      : files ? 'Achei os documentos abaixo em '+listed+'.'
+      : 'Achei '+listed+(titles.length>3?' e outros registros':'')+'.';
     if(sources.length===1 && sources[0].reviewNote){
-      message='Localizei o arquivo. Abra a fonte para conferir o documento.';
+      message='Achei o arquivo '+sources[0].file+'. Ele ainda precisa de conferência. Você pode abrir o original aqui.';
     }else if(sources.length===1 && sources[0].unreadable){
       message='Localizei o anexo. O conteúdo visual não tem texto disponível para consulta.';
-    }else if(sources.length===1 && !summary){
+    }else if(sources.length===1){
       const source=sources[0];
-      if (/\b(quando|data)\b/.test(q)) message=source.title+' consta no prontuário com data de '+source.date+'.';
+      if (asksDate || /\b(quando|data)\b/.test(q)) message='A data que aparece no registro “'+source.title+'” é '+source.date+'.';
+      else if(summary && source.quote) message='Separei este trecho de “'+(source.file || source.title)+'” para você:\n'+source.quote;
       else if(files) message='O documento '+source.file+' está anexado ao registro '+source.title+' ('+source.date+').';
-      else if(pending) message=source.title+' está marcado como pendente no prontuário.';
+      else if(upcoming && !detail) message='O próximo registro na sua agenda é “'+source.title+'”, em '+source.date+'.';
+      else if(pending && !detail) message=source.title+' está marcado como pendente no prontuário.';
+      else if(recent && !summary && !/valor|resultado|hemoglobina|hematocrito|glicemia/.test(q)) message='Achei “'+source.title+'”, de '+source.date+'.'+(source.file?' Você pode abrir o documento aqui.':'');
+      else if(detail && source.quote && /^hor[aá]rio(?: do retorno| da consulta)?\s*:\s*\d{1,2}(?:h|:)\d{2}\.?$/i.test(source.quote)) message='O horário que consta no registro é '+source.quote.split(/:\s+/).at(-1).replace(/\.$/,'')+'.';
+      else if(detail && /^local\s*:\s*[^\n]+$/i.test(source.quote)) message='O local que consta no registro é '+source.quote.replace(/^local\s*:\s*/i,'').replace(/\.$/,'')+'.';
+      else if(asksProtocol && /^protocolo[^:]*:\s*[\w-]+\.?$/i.test(source.quote)) message='O protocolo é '+source.quote.split(/:\s*/).at(-1).replace(/\.$/,'')+'.';
+      else if(detail && source.quote) message='No registro “'+source.title+'”, consta:\n'+source.quote;
+      else if(source.quote) message='Em “'+source.title+'”, encontrei este trecho:\n'+source.quote;
+      else message='Achei “'+source.title+'”, registrado em '+source.date+'.';
+    }else if(summary || terms.length) {
+      const excerpt=sources.find(s=>s.file && s.quote && !s.reviewNote);
+      if(excerpt) message='Em “'+excerpt.file+'”, encontrei este trecho:\n'+excerpt.quote;
     }
     return {message:message+(hits.length>limit && !recent && !first ? ' Exibindo '+limit+' de '+hits.length+' fontes. Refine a busca para ver outras.' : ''),sources};
   }
@@ -222,58 +308,114 @@
   }
   function render(host){
     const version=++generation;
-    host.innerHTML=`<section class="ec-chat" aria-label="Conversa sobre o prontuário">
-      <div class="ec-bar"><div><h1>Assistente do prontuário</h1><p>Consulte seus exames, documentos e pendências.</p></div><div class="ec-actions"><a class="ec-add-exam" href="#clinical/novo-exame">Anexar exame</a><button type="button" class="secondary ec-clear" hidden>Limpar conversa</button></div></div>
-      <div class="ec-log" role="log" aria-live="polite" aria-label="Mensagens"></div>
-      <form class="ec-form"><label for="ec-question">O que você quer consultar?</label><div class="ec-entry"><input id="ec-question" autocomplete="off" maxlength="600" placeholder="Ex. Quais exames precisam de revisão?" required><button class="primary" type="submit">Enviar</button></div>
-      <small>As respostas citam o prontuário e não substituem a avaliação de um profissional de saúde.</small></form>
-      <aside class="ec-attention" aria-label="Pendência do prontuário" hidden></aside>
-      <div class="ec-suggestions" aria-label="Perguntas sugeridas"></div></section>`;
+    host.innerHTML=`<section class="ec-chat" aria-labelledby="ec-title">
+      <header class="ec-bar">
+        <div class="ec-identity"><img class="ec-avatar" alt="" width="48" height="48"><div><h1 id="ec-title">Elo</h1><p>Assistente do seu prontuário</p></div></div>
+        <div class="ec-actions"><a class="ec-add-exam" href="#clinical/novo-exame"><span aria-hidden="true">＋</span> Anexar exame</a><button type="button" class="ec-clear" hidden>Limpar conversa</button></div>
+      </header>
+      <div class="ec-thread" role="region" tabindex="0" aria-label="Histórico da conversa">
+        <div class="ec-greeting"><span class="ec-sender">Elo</span><p class="ec-bubble"></p></div>
+        <aside class="ec-attention" aria-label="Pendência do prontuário" hidden></aside>
+        <div class="ec-log" role="log" aria-live="polite" aria-relevant="additions" aria-label="Mensagens"></div>
+      </div>
+      <div class="ec-compose">
+        <details class="ec-ideas"><summary>Sugestões de conversa</summary><div class="ec-suggestions"></div></details>
+        <form class="ec-form">
+          <label class="ec-sr" for="ec-question">Mensagem para o Elo</label>
+          <div class="ec-entry"><input id="ec-question" autocomplete="off" maxlength="600" placeholder="Escreva sua mensagem…" required><button class="ec-send" type="submit" aria-label="Enviar mensagem" title="Enviar mensagem"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m-7 7 7-7 7 7"/></svg></button></div>
+          <small>Para decisões sobre sua saúde, converse com um profissional.</small>
+        </form>
+      </div>
+    </section>`;
     const panel=host.querySelector('.ec-chat'), log=panel.querySelector('.ec-log'), input=panel.querySelector('input'), hints=panel.querySelector('.ec-suggestions'), form=panel.querySelector('form'), clear=panel.querySelector('.ec-clear');
+    const thread=panel.querySelector('.ec-thread');
+    panel.querySelector('.ec-avatar').src=document.querySelector('.brand img')?.src || 'elo.svg';
+    const firstName=window.EloAccount.user?.name?.trim().split(/\s+/)[0];
+    panel.querySelector('.ec-greeting p').textContent=(firstName ? 'Oi, '+firstName+'!' : 'Oi!')+' Posso ajudar você a encontrar um exame ou lembrar o que ficou pendente. Por onde começamos?';
     visiblePanel=panel;
     const current=()=>version===generation && panel.isConnected;
+    const scrollEnd=()=>{thread.scrollTop=thread.scrollHeight;};
     let busy=false, retryComparison=null;
-    function message(turn){
-      const pair=el('article','ec-turn');
-      pair.append(el('p','ec-human',turn.question));
-      const reply=el('div','ec-reply'); reply.append(el('p','ec-answer',turn.message));
-      for(const source of turn.sources){
-        const section=el('div','ec-source');
-        const link=el('a','ec-link',source.file || source.title);link.href='#clinical/'+encodeURIComponent(source.id)+(source.fileId?'/'+encodeURIComponent(source.fileId):'');
-        section.append(link,el('small','ec-meta',[source.file?'Documento anexado':'Registro do prontuário',source.type,source.file ? source.title : '',source.date,source.status].filter(Boolean).join(' · ')));
-        if(source.reviewNote) section.append(el('p','ec-review',source.reviewNote));
-        if(source.quote) section.append(el('blockquote','ec-quote',source.quote));
-        else if(source.unreadable && !source.reviewNote) section.append(el('p','ec-meta','Arquivo sem texto disponível para resumo. Abra o registro para consultar o original.'));
-        reply.append(section);
+    function questionBubble(question){
+      const group=el('article','ec-turn');
+      const human=el('div','ec-human');
+      human.append(el('span','ec-sender','Você'),el('p','ec-bubble',question));
+      group.append(human);
+      return group;
+    }
+    function replyBubble(turn){
+      const reply=el('div','ec-reply');
+      reply.append(el('span','ec-sender','Elo'));
+      const bubble=el('div','ec-bubble');
+      bubble.append(el('p','ec-answer',turn.message));
+      if(turn.sources.length){
+        const sources=el('details','ec-sources');
+        sources.append(el('summary','',turn.sources.length===1?'Ver fonte no prontuário':'Ver '+turn.sources.length+' fontes no prontuário'));
+        for(const source of turn.sources){
+          const section=el('div','ec-source');
+          const link=el('a','ec-link',source.file || source.title);
+          link.href='#clinical/'+encodeURIComponent(source.id)+(source.fileId?'/'+encodeURIComponent(source.fileId):'');
+          section.append(link,el('small','ec-meta',[source.file?'Documento anexado':'Registro do prontuário',source.type,source.file ? source.title : '',source.date,source.status].filter(Boolean).join(' · ')));
+          if(source.reviewNote) section.append(el('p','ec-review',source.reviewNote));
+          if(source.quote) section.append(el('blockquote','ec-quote',source.quote));
+          else if(source.unreadable && !source.reviewNote) section.append(el('p','ec-meta','Arquivo sem texto disponível para resumo. Abra o registro para consultar o original.'));
+          sources.append(section);
+        }
+        bubble.append(sources);
       }
-      pair.append(reply);log.append(pair);
+      reply.append(bubble);
+      return reply;
     }
     function refresh(){
       log.replaceChildren();
+      for(const turn of turns){
+        const pair=questionBubble(turn.question);
+        pair.append(replyBubble(turn));
+        log.append(pair);
+      }
       clear.hidden=!turns.length;
-      turns.forEach(message);
-      clear.disabled=!turns.length || busy;
-      log.scrollTop=log.scrollHeight;
+      scrollEnd();
     }
-    function lock(value){busy=value;clear.disabled=busy||!turns.length;form.querySelector('button').disabled=busy;for(const btn of hints.children)btn.disabled=busy;}
+    function lock(value){
+      busy=value;
+      clear.disabled=busy || !turns.length;
+      form.querySelector('button').disabled=busy;
+      for(const btn of hints.children)btn.disabled=busy;
+    }
     async function send(q,recordId=null){
       q=q.trim();if(!q || busy)return;
       if(!recordId && retryComparison?.question===q) recordId=retryComparison.recordId;
       retryComparison=null;
-      lock(true);input.value='';const waiting=el('p','ec-meta','Consultando o prontuário…');log.append(waiting);log.scrollTop=log.scrollHeight;
+      lock(true);
+      input.value='';
+      panel.querySelector('.ec-ideas').open=false;
+      const previousError=log.querySelector('.ec-error');
+      previousError?.remove();
+      const pair=questionBubble(q), waiting=el('p','ec-waiting','Consultando o prontuário…');
+      pair.append(waiting);
+      log.append(pair);
+      scrollEnd();
       try {
         const {records}=await window.EloAccount.api('/records');
         if(!current())return;
-        const prior=turns.at(-1)?.sources || [];
-        turns.push({question:q,...answer(q,records,prior,recordId)});
+        const prior=turns.findLast(turn=>!turn.social)?.sources || [];
+        const turn={question:q,...answer(q,records,prior,recordId)};
+        turns.push(turn);
         if(recordId) window.history.replaceState(null,'','#chat');
-        if(turns.length>40)turns.shift();
-        refresh();
+        if(turns.length>40){turns.shift();log.firstElementChild.remove();}
+        waiting.replaceWith(replyBubble(turn));
+        clear.hidden=false;
+        scrollEnd();
       }catch(error){
         if(!current())return;
         if(recordId) retryComparison={question:q,recordId};
-        waiting.remove();log.append(el('p','ec-error',error.message||'Não foi possível consultar o prontuário. Tente novamente.'));input.value=q;
-      }finally{if(current()){lock(false);input.focus();}}
+        pair.replaceWith(el('p','ec-error',error.message||'Não foi possível consultar o prontuário. Tente novamente.'));
+        if(!input.value)input.value=q;
+        scrollEnd();
+      }finally{if(current()){
+        lock(false);
+        if(panel.contains(document.activeElement) && !document.activeElement.closest('a,summary'))input.focus({preventScroll:true});
+      }}
     }
     for(const prompt of prompts){
       const b=el('button','ec-prompt',prompt);
@@ -299,7 +441,7 @@
       attention.hidden=false;
     }).catch(()=>{ /* The assistant can retry the records request when a question is sent. */ });
     form.onsubmit=e=>{e.preventDefault();send(input.value);};
-    clear.onclick=()=>{turns=[];refresh();input.focus();};
+    clear.onclick=()=>{turns=[];retryComparison=null;refresh();input.focus();};
     refresh();
     const selection=window.location.hash.match(/^#chat\/comparar\/([a-f0-9-]{36})$/i);
     if(selection) send('Comparar com meu exame anterior',selection[1]);
