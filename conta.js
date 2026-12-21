@@ -27,14 +27,14 @@
     try {
       response=await fetch('/api'+path,{method:options.method||'GET',headers,credentials:'same-origin',
         cache:'no-store',body:options.body===undefined?undefined:JSON.stringify(options.body)});
-    } catch { throw new Error('Não foi possível conectar ao Elo. Verifique se o servidor está aberto e tente novamente.'); }
+    } catch { throw new Error('Não foi possível conectar ao Elo. Tente novamente em instantes.'); }
     if(expected!==version) throw new Error('A sessão mudou. Abra o registro novamente.');
     if(!response.ok) {
       const details=await response.json().catch(()=>({}));
       const reviewRoute=path==='/exam-review' || /^\/files\/[^/]+\/(?:accept|review)$/.test(path);
       const oldReviewServer=reviewRoute && response.status===404 && details.error==='Recurso não encontrado.';
       const error=new Error(oldReviewServer
-        ? 'Esta versão do servidor não oferece essa ação. Abra “Abrir Elo.command” na pasta do projeto e continue na aba que ele abrir. Seu arquivo continua no prontuário.'
+        ? 'Esta ação está indisponível. Seu arquivo continua no prontuário.'
         : details.error||'Não foi possível concluir a operação.');
       error.status=response.status;
       if(secure && (response.status===401 || response.status===403)) lock('A sessão mudou ou expirou. Entre novamente.');
@@ -154,20 +154,63 @@
       startDemo();
     };
   }
+  function formatCpf(value) {
+    const digits=value.replace(/\D/g,'').slice(0,11);
+    return digits.replace(/^(\d{3})(\d)/,'$1.$2').replace(/^(\d{3}\.\d{3})(\d)/,'$1.$2').replace(/^(\d{3}\.\d{3}\.\d{3})(\d)/,'$1-$2');
+  }
+  function maskCpf(input) {
+    // Mantém o cursor junto do mesmo dígito ao corrigir o meio do número.
+    const before=input.value.slice(0,input.selectionStart).replace(/\D/g,'').length;
+    const value=formatCpf(input.value);
+    if(value===input.value) return;
+    input.value=value;
+    if(document.activeElement!==input) return;
+    let position=0;
+    for(let seen=0;position<value.length && seen<before;position++) if(/\d/.test(value[position])) seen++;
+    input.setSelectionRange(position,position);
+  }
   function showAuth(register=false, message='') {
     authHeader();
     const main=document.querySelector('#main');
-    main.innerHTML=`<section class="auth-shell"><div class="auth-art"><div class="auth-orbits" aria-hidden="true"><i></i><i></i><i></i><b></b></div><div class="auth-caption"><span>Prontuário pessoal</span><h2>Sua história de saúde</h2><p>Exames, cirurgias, medicamentos e anotações, organizados por data.</p></div></div><div class="auth-content"><div class="auth-form-wrap"><h1>${register?'Criar conta':'Entrar no Elo'}</h1><p class="auth-intro">${register?'Cadastre seu CPF e escolha uma senha para acessar seu prontuário.':'Use seu CPF e sua senha para acessar seus registros.'}</p>
+    const settled=!!main.querySelector('.auth-shell');
+    main.innerHTML=`<section class="auth-shell${settled?' settled':''}"><div class="auth-art">
+      <svg class="auth-rings" viewBox="0 0 48 48" fill="none" aria-hidden="true"><ellipse pathLength="1" cx="24" cy="24" rx="7" ry="15" transform="rotate(-43 24 24)"/><ellipse pathLength="1" cx="24" cy="24" rx="7" ry="15" transform="rotate(43 24 24)"/></svg>
+      <div class="auth-caption"><h2>Sua história de saúde, em ordem</h2><p>Exames, cirurgias, medicamentos e consultas em um só lugar.</p></div>
+      <div class="auth-timeline" aria-hidden="true"><ul>
+        <li><i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="8" width="19" height="8" rx="4" transform="rotate(-45 12 12)"/><path d="M12 10v.01M10 12v.01M14 12v.01M12 14v.01"/></svg></i><div><strong>Artroscopia de joelho</strong><span>Hospital Mirante</span><em>Concluída</em></div><time><b>25</b>jan</time></li>
+        <li><i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v14a2 2 0 0 0 4 0V3M10 11h4"/></svg></i><div><strong>Hemograma</strong><span>Hemoglobina 13,8 g/dL</span><em>2 anexos</em></div><time><b>13</b>dez</time></li>
+        <li class="next"><i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4M9 15l2 2 4-4"/></svg></i><div><strong>Consulta de retorno</strong><span>Clínica Jardim, às 14h30</span><em>Próxima</em></div><time><b>2</b>jan</time></li>
+      </ul><small>Registros fictícios</small></div>
+      </div><div class="auth-content"><div class="auth-form-wrap"><h1>${register?'Crie sua conta':'Entre no Elo'}</h1><p class="auth-intro">${register?'Leva um minuto. Depois é só guardar seu primeiro registro.':'Seus exames e consultas estão a uma senha de distância.'}</p>
       <form class="auth-form">${register?'<label>Nome completo do paciente<input required autocomplete="name" name="name" maxlength="60"></label>':''}
       <label>CPF<input required inputmode="numeric" autocomplete="username" name="cpf" maxlength="14" placeholder="000.000.000-00"></label>
-      <label>Senha<input required type="password" name="password" autocomplete="${register?'new-password':'current-password'}" ${register?'minlength="10"':''} maxlength="128"></label>
-      ${register?'<small>Use pelo menos 10 caracteres.</small>':''}
+      <div class="auth-field"><label for="auth-password">Senha</label><div class="auth-password"><input required id="auth-password" type="password" name="password" autocomplete="${register?'new-password':'current-password'}" ${register?'minlength="10" aria-describedby="auth-hint"':''} maxlength="128"><button type="button" aria-label="Mostrar senha" aria-pressed="false">Mostrar</button></div>
+      ${register?'<div class="auth-meter" aria-hidden="true"><i></i></div><small id="auth-hint">Use pelo menos 10 caracteres.</small>':''}</div>
       <p class="auth-message" role="status" aria-live="polite"></p><button class="primary" type="submit">${register?'Criar conta':'Entrar'}</button>
-      ${register?'':'<button class="secondary" type="button" data-test-login>Preencher login de teste</button>'}</form>
+      ${register?'':'<p class="auth-or">Só quer conhecer?</p><button class="secondary" type="button" data-test-login>Preencher login de teste</button>'}</form>
       ${register?'':'<details class="auth-demo-files" hidden><summary>Baixar laudos fictícios para o teste</summary><ul><li><a download href="/demo/01-titular-divergente.txt">Laudo de outro titular (.txt)</a></li><li><a download href="/demo/02-hemograma-lia.txt">Hemograma de Lia (.txt)</a></li></ul></details>'}
       <p class="auth-switch">${register?'Já tem uma conta?':'Primeiro acesso?'} <button type="button">${register?'Entrar':'Criar conta'}</button></p></div></div></section>`;
     const form=main.querySelector('form'), status=form.querySelector('.auth-message');
-    status.textContent=message;
+    function say(text, failed=false) {
+      status.textContent=text;
+      status.classList.toggle('failed',failed);
+    }
+    say(message);
+    const cpf=form.elements.cpf, password=form.elements.password;
+    cpf.oninput=()=>maskCpf(cpf);
+    const reveal=form.querySelector('.auth-password button');
+    reveal.onclick=()=>{
+      const visible=password.type==='password';
+      password.type=visible?'text':'password';
+      reveal.textContent=visible?'Ocultar':'Mostrar';
+      reveal.setAttribute('aria-label',visible?'Ocultar senha':'Mostrar senha');
+      reveal.setAttribute('aria-pressed',String(visible));
+    };
+    if(register) password.oninput=()=>{
+      const meter=form.querySelector('.auth-meter');
+      meter.firstChild.style.width=Math.min(100,password.value.length*10)+'%';
+      meter.classList.toggle('complete',password.value.length>=10);
+    };
     const modeSwitch=main.querySelector('.auth-switch button');
     modeSwitch.onclick=()=>{showAuth(!register);main.querySelector('input').focus();};
     const btn=form.querySelector('[type=submit]');
@@ -179,17 +222,18 @@
     }
     if(fill) fill.onclick=async ()=>{
       if(form.dataset.busy) return;
-      setBusy(true);status.textContent='Preparando conta de teste…';
+      setBusy(true);say('Preparando conta de teste…');
       try {
         const credentials=await prepareTestLogin();
         if(!form.isConnected) return;
-        form.elements.cpf.value=credentials.cpf;
-        form.elements.password.value=credentials.password;
+        cpf.value=credentials.cpf;
+        password.value=credentials.password;
+        form.classList.add('filled');
         main.querySelector('h1').textContent='Experimentar o Elo';
         main.querySelector('.auth-intro').textContent='A conta fictícia está pronta. Selecione Entrar para explorar o prontuário de exemplo.';
         main.querySelector('.auth-demo-files').hidden=false;
-        status.textContent='Dados de teste preenchidos. Clique em Entrar.';
-      }catch(error){status.textContent=error.message;}
+        say('Dados de teste preenchidos. Clique em Entrar.');
+      }catch(error){say(error.message,true);}
       finally{setBusy(false);}
       if(form.isConnected && testCredentials) btn.focus();
     };
@@ -197,13 +241,15 @@
       e.preventDefault();
       if(form.dataset.busy) return;
       const payload=Object.fromEntries(new FormData(form));
-      setBusy(true);status.textContent=register?'Criando conta…':'Abrindo conta…';
+      setBusy(true);say(register?'Criando conta…':'Abrindo conta…');
       try {
         const data=await request(register?'/register':'/login',{method:'POST',body:payload},false);
         if(!form.isConnected) return;
         channel?.postMessage('change');
         enter(data);
-      }catch(error){status.textContent=error.message;}
+        main.classList.add('entered');
+        main.addEventListener('animationend',()=>main.classList.remove('entered'),{once:true});
+      }catch(error){say(error.message,true);}
       finally{setBusy(false);}
     };
   }
