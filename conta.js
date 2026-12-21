@@ -112,11 +112,43 @@
       return testCredentials;
     }
   }
-  function showAuth(register=false, message='') {
+  function authHeader() {
     document.body.classList.add('auth-page');
     document.title=appName;
+    const brand=document.querySelector('.brand');
+    brand.href='/';
+    brand.setAttribute('aria-label','Elo, página inicial');
     document.querySelector('#nav').replaceChildren();
     document.querySelector('#account').textContent='Área do paciente';
+  }
+  function showDemoChoice(sessionOwner, startDemo) {
+    authHeader();
+    const main=document.querySelector('#main');
+    main.innerHTML=`<section class="demo-choice auth-content">
+      <h1>Já existe uma conta aberta neste navegador</h1>
+      <p class="auth-intro">Para experimentar o Elo com dados fictícios, saia da conta atual.</p>
+      <div class="auth-form"><a class="primary" href="/app">Continuar na minha conta</a>
+      <button class="secondary" type="button">Sair e preparar login de teste</button>
+      <p class="auth-message" role="status"></p></div></section>`;
+    const button=main.querySelector('button');
+    button.onclick=async ()=>{
+      button.disabled=true;
+      try {
+        await request('/logout',{method:'POST',body:{},sessionOwner},false);
+        channel?.postMessage('change');
+      } catch(error) {
+        if(error.status!==401) {
+          main.querySelector('[role=status]').textContent=error.status===403
+            ? 'A conta ativa mudou. Atualize a página e escolha como continuar.' : error.message;
+          button.disabled=false;
+          return;
+        }
+      }
+      startDemo();
+    };
+  }
+  function showAuth(register=false, message='') {
+    authHeader();
     const main=document.querySelector('#main');
     main.innerHTML=`<section class="auth-shell"><div class="auth-art"><div class="auth-orbits" aria-hidden="true"><i></i><i></i><i></i><b></b></div><div class="auth-caption"><span>Prontuário pessoal</span><h2>Sua história de saúde</h2><p>Exames, cirurgias, medicamentos e anotações, organizados por data.</p></div></div><div class="auth-content"><div class="auth-form-wrap"><h1>${register?'Criar conta':'Entrar no Elo'}</h1><p class="auth-intro">${register?'Cadastre seu CPF e escolha uma senha para acessar seu prontuário.':'Use seu CPF e sua senha para acessar seus registros.'}</p>
       <form class="auth-form">${register?'<label>Nome completo do paciente<input required autocomplete="name" name="name" maxlength="60"></label>':''}
@@ -179,8 +211,22 @@
     window.addEventListener('pageshow',event=>{if(event.persisted)location.reload();});
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)verify();});
     setInterval(verify,60000);
-    try { enter(await request('/session',{},false)); }
-    catch(error) { lock(error.status===401?'':error.message); }
+    const entryUrl=new URL(location.href);
+    const wantsDemo=entryUrl.searchParams.get('demo')==='1';
+    function startDemo() {
+      entryUrl.searchParams.delete('demo');
+      history.replaceState(null,'',entryUrl.pathname+entryUrl.search+entryUrl.hash);
+      lock('');
+      document.querySelector('[data-test-login]').click();
+    }
+    try {
+      const session=await request('/session',{},false);
+      if(wantsDemo) showDemoChoice(session.user.id,startDemo);
+      else enter(session);
+    } catch(error) {
+      if(wantsDemo && error.status===401) startDemo();
+      else lock(error.status===401?'':error.message);
+    }
   }
   async function download(id,name) {
     const blob=await request('/files/'+encodeURIComponent(id),{},true,true);

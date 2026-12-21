@@ -17,3 +17,5 @@
 .auth-demo-files a{text-decoration:underline;text-underline-offset:3px}
 @media(min-width:731px) and (max-width:970px){.top-inner{grid-template-columns:auto 1fr auto;gap:12px}#nav{justify-content:center}#nav a{padding:8px 7px;font-size:12px;gap:4px}}
 @media(max-width:730px){#nav{flex-wrap:wrap;row-gap:4px}#nav a{flex:1 0 auto}#nav a svg{width:14px}.auth-page .top-inner{min-height:60px}.auth-shell{grid-template-columns:1fr;max-width:480px}.auth-art{padding:20px;min-height:100px;align-items:center}.auth-caption h2{font-size:22px;margin:5px 0}.auth-caption p{display:none}.auth-orbits{left:auto;right:0;top:12%;transform:scale(.52);transform-origin:75% 50%}.auth-content{padding:24px}.legacy-banner{flex-wrap:wrap}}
+
+.demo-choice{max-width:510px;margin:0 auto;background:var(--paper);border:1px solid var(--line);border-radius:22px}.demo-choice a.primary{display:grid;place-items:center;text-decoration:none}
