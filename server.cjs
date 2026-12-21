@@ -18,6 +18,7 @@ function createApp({dbPath}) {
     const pathname=req.url.split('?')[0];
     if(pathname.startsWith('/api/')) return api(req,res);
     const isLanding = ['/', '/index.html', '/landing.html'].includes(pathname);
+    if(pathname==='/app') res.setHeader('X-Elo-Features','exam-acceptance');
     const file = isLanding ? 'index.html' : pathname === '/app' ? 'paciente.html' : pathname.slice(1);
     if(!['GET','HEAD'].includes(req.method)||!(files.has(file)||demoReports.has(file))) return res.writeHead(404).end();
     fs.readFile(path.join(__dirname,file),(err,bytes)=>{

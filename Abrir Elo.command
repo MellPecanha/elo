@@ -10,7 +10,8 @@ fi
 port=${PORT:-4173}
 [[ "$port" == <1-65535> ]] || { print -u2 'PORT deve ser um número entre 1 e 65535.'; exit 1; }
 public_page_ready() {
-  curl -fsSI --noproxy '*' --max-time 1 "$url/" 2>/dev/null | grep -iq "^Content-Security-Policy:.*script-src .*'sha256-" &&
+  curl -fsSI --noproxy '*' --max-time 1 "$url/app" 2>/dev/null | grep -iq '^X-Elo-Features:.*exam-acceptance' &&
+    curl -fsSI --noproxy '*' --max-time 1 "$url/" 2>/dev/null | grep -iq "^Content-Security-Policy:.*script-src .*'sha256-" &&
     curl -fsS --noproxy '*' --max-time 1 "$url/" 2>/dev/null | grep -q 'id="titulo-assistente"' &&
     curl -fsS --noproxy '*' --max-time 1 "$url/app" 2>/dev/null | grep -q 'id="record-dialog"'
 }
