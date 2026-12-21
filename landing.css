@@ -47,14 +47,26 @@ h1 em { display: block; }
 .button { color: var(--paper); background: var(--ink); padding: 15px 20px; font-size: 14px; font-weight: 650; }
 .button:hover { background: #2d553e; }
 .text-link { display: inline-flex; gap: 9px; align-items: center; padding-block: 10px; }
-.hero-art { position: relative; overflow: hidden; isolation: isolate; align-self: stretch; min-height: 410px; aspect-ratio: 1.16; border-radius: 24px; background: #102c23; color: #eff4e8; }
-.sculpture { position: absolute; width: 100%; height: 100%; object-fit: cover; z-index: -1; }
-.figure-top { position: absolute; top: 20px; left: 22px; right: 22px; display: flex; align-items: center; justify-content: space-between; }
-.figure-label { font-size: 11px; font-weight: 600; letter-spacing: .06em; display: inline-flex; align-items: center; gap: 8px; }
-.figure-label i { display: block; width: 7px; height: 7px; border-radius: 50%; background: #c4e5a1; }
-.cross { font: 300 24px/1 monospace; color: #b5d1ae; }
-figcaption { position: absolute; bottom: 20px; left: 22px; display: flex; align-items: center; gap: 12px; font-size: 13px; font-weight: 550; background: #173b2f; border: 1px solid #6b8370; border-radius: 13px; padding: 10px 14px; }
-figcaption small { display: block; color: #c5d6c3; font-size: 10px; line-height: 1.55; }
+.archive { display: grid; align-content: center; min-width: 0; padding: clamp(32px, 4.5vw, 72px) clamp(18px, 3.25vw, 48px); border-radius: 24px; background-color: #dce5ce; background-image: repeating-linear-gradient(125deg, transparent 0 8px, #5473430a 8px 9px); }
+.folder { filter: drop-shadow(0 10px 13px #344a3220); min-width: 0; }
+.folder-tab { display: block; width: fit-content; padding: 8px 26px 8px 16px; clip-path: polygon(0 0, 91% 0, 100% 100%, 0 100%); border-top-left-radius: 8px; color: #f2f6e8; background: #375842; font-size: 12px; font-weight: 600; letter-spacing: .035em; }
+.folder-sheet { position: relative; background: #fffef7; border-top: 5px solid #375842; border-radius: 0 6px 7px 7px; box-shadow: 0 4px 0 -1px #eaf0dc, 0 8px 0 -2px #b7c8a9; padding: clamp(19px, 2.7vw, 40px); }
+.patient { display: flex; align-items: center; gap: 14px; }
+.monogram { flex: none; display: grid; place-items: center; width: 48px; height: 48px; color: #365c42; background: #e8efdc; border-radius: 50%; font: 21px Georgia, serif; }
+.patient p, .record-content small { color: var(--muted); font-size: 12px; line-height: 1.45; }
+.patient h2 { font-family: "Iowan Old Style", Georgia, serif; font-size: clamp(24px, 2.3vw, 36px); font-weight: 500; letter-spacing: -.045em; }
+.record-heading { margin: 22px 0 6px; color: #526750; font-size: 11px; font-weight: 650; letter-spacing: .09em; text-transform: uppercase; }
+.record { border-top: 1px solid var(--rule); }
+.record summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 45px; padding: 9px 0; font-weight: 600; font-size: 15px; }
+.record summary::after { content: '+'; font: 19px/1 monospace; color: var(--leaf); }
+.record[open] summary::after { content: '−'; }
+.record summary:hover { color: var(--leaf); }
+.record-content { padding: 0 0 15px; }
+.record-content dl { display: flex; flex-wrap: wrap; gap: 12px 28px; margin: 9px 0 0; }
+.record-content dt { color: var(--muted); font-size: 12px; }
+.record-content dd { margin: 1px 0 0; font-weight: 550; font-size: 24px; letter-spacing: -.035em; }
+.record-content dd span { font-size: 13px; }
+.record-content p { font-size: 14px; margin-top: 8px; line-height: 1.6; }
 .file-icon { display: inline-block; width: 16px; height: 20px; border: 1.5px solid currentColor; border-radius: 3px; position: relative; flex-shrink: 0; }
 .file-icon::after { content: ""; position: absolute; top: 7px; left: 3px; width: 7px; height: 3px; border-block: 1px solid currentColor; }
 .showcase { background: var(--wash); border-block: 1px solid var(--rule); scroll-margin-top: 14px; }
@@ -96,8 +108,6 @@ footer { border-top: 1px solid var(--rule); }
 .footer-inner .wordmark { font-size: 28px; }
 @media (max-width: 850px) {
   .hero { grid-template-columns: 1fr 1fr; gap: 22px; }
-  .hero-art { min-height: 355px; aspect-ratio: auto; }
-  figcaption { left: 14px; right: 14px; bottom: 14px; width: fit-content; }
   .showcase-inner, .faq { gap: 32px; }
 }
 @media (max-width: 680px) {
@@ -114,8 +124,6 @@ footer { border-top: 1px solid var(--rule); }
   h1 em { display: inline; }
   .intro { max-width: 46ch; }
   .actions { margin-top: 20px; gap: 7px 14px; }
-  .hero-art { min-height: auto; aspect-ratio: 1.34; border-radius: 18px; }
-  .figure-top { left: 16px; right: 16px; top: 13px; }
   .showcase h2 br { display: none; }
   .showcase-copy > p:last-child { max-width: 49ch; }
 }
@@ -123,6 +131,5 @@ footer { border-top: 1px solid var(--rule); }
   nav { gap: 10px; }
   nav a { font-size: 12px; }
   .entry { gap: 4px; padding-inline: 10px; }
-  .figure-label { font-size: 10px; }
   .example-head { gap: 7px; }
 }

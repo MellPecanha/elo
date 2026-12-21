@@ -21,14 +21,11 @@ test('a página pública leva ao aplicativo e o prontuário exige sessão',async
   assert.match(landing.text,/href=["']\/app["']/);
   assert.match(landing.text,/href=["']\/app\?demo=1["']/);
   assert.doesNotMatch(landing.text, /rel="stylesheet"|<script[^>]+src=|<img[^>]+src="(?!data:)/);
-  assert.match(landing.text, /<style>[\s\S]*\.hero-art/);
-  assert.match(landing.text, /src="data:image\/webp;base64,UklGR/);
+  assert.match(landing.text, /<style>[\s\S]*\.archive/);
+  assert.equal([...landing.text.matchAll(/<details class="record" name="archive-record"/g)].length,3);
   const script = landing.text.match(/<script>([\s\S]*?)<\/script>/)[1];
   const hash = require('node:crypto').createHash('sha256').update(script).digest('base64');
   assert.ok(landing.headers['Content-Security-Policy'].includes("'sha256-"+hash+"'"));
-  const illustration=await get('/landing-elos.webp');
-  assert.equal(illustration.status,200);
-  assert.equal(illustration.headers['Content-Type'],'image/webp');
   const index=await get('/app');
   assert.equal((await get('/app?demo=1')).text,index.text);
   assert.equal((await get('/index.html')).text,landing.text);

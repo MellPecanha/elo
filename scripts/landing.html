@@ -27,11 +27,29 @@
         <p class="intro">O Elo reúne seus exames, medicamentos e cirurgias em um histórico pessoal. Pergunte “Onde está meu último hemograma?” ou “Qual exame ficou pendente?”. O assistente encontra o registro e mostra a fonte para você conferir.</p>
         <div class="actions"><a class="button" href="/app?demo=1">Experimentar com dados fictícios <span aria-hidden="true">↗</span></a><a class="text-link" href="#assistente">Ver exemplo <span aria-hidden="true">↓</span></a></div>
       </div>
-      <figure class="hero-art">
-        <img class="sculpture" src="landing-elos.webp" alt="Dois elos verdes entrelaçados, símbolo do Elo." width="940" height="760" fetchpriority="high">
-        <div class="figure-top"><span class="figure-label"><i aria-hidden="true"></i> Prontuário pessoal</span><span class="cross" aria-hidden="true">+</span></div>
-        <figcaption><span class="file-icon" aria-hidden="true"></span><span><small>Exemplo de fonte</small>Hemograma de acompanhamento</span></figcaption>
-      </figure>
+      <section class="archive" aria-labelledby="archive-title">
+        <div class="folder">
+          <span class="folder-tab">Prontuário de exemplo</span>
+          <div class="folder-sheet">
+            <div class="patient"><span class="monogram" aria-hidden="true">LN</span><div><p>Paciente fictícia</p><h2 id="archive-title">Lia Nunes Prado</h2></div></div>
+            <p class="record-heading">Documentos do histórico</p>
+            <details class="record" name="archive-record" open>
+              <summary>Hemograma de acompanhamento</summary>
+              <div class="record-content"><small>Laudo laboratorial · Unidade Horizonte</small>
+                <dl><div><dt>Hemoglobina</dt><dd>13,8 <span>g/dL</span></dd></div><div><dt>Hematócrito</dt><dd>41 <span>%</span></dd></div></dl>
+              </div>
+            </details>
+            <details class="record" name="archive-record">
+              <summary>Artroscopia de joelho</summary>
+              <div class="record-content"><small>Comprovante de internação · Hospital Mirante</small><p>“Procedimento registrado: artroscopia de joelho.”</p></div>
+            </details>
+            <details class="record" name="archive-record">
+              <summary>Consulta de retorno</summary>
+              <div class="record-content"><small>Comprovante de agendamento · Clínica Jardim</small><p>“Horário do retorno: 14h30.”<br>“Local: Clínica Jardim, consultório 2.”</p></div>
+            </details>
+          </div>
+        </div>
+      </section>
     </section>
     <section id="assistente" class="showcase" aria-labelledby="titulo-assistente">
       <div class="wrap showcase-inner">

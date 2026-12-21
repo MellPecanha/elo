@@ -6,10 +6,6 @@ function bundlePage(entry) {
   let document = read(entry);
   const icon = 'data:image/svg+xml;base64,' + Buffer.from(read('elo.svg')).toString('base64');
   document = document.replaceAll('elo.svg', icon);
-  if (entry === 'scripts/landing.html') {
-    const image = fs.readFileSync(path.join(root, 'landing-elos.webp')).toString('base64');
-    document = document.replace('src="landing-elos.webp"', 'src="data:image/webp;base64,' + image + '"');
-  }
   document = document.replace(/<link rel="stylesheet" href="([^"]+)">/g, (_, file) => '<style>\n'+read(file)+'\n</style>');
   const scripts = [];
   document = document.replace(/\s*<script defer src="([^"]+)"><\/script>/g, (_, file) => {
