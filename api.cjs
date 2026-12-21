@@ -241,6 +241,12 @@ function createApi({dbPath, shareOrigin=''}) {
         return reply(200,{review:decision(reading,account.name)});
       }
       const accept=p.match(/^\/api\/files\/([a-f0-9-]{36})\/accept$/);
+      if(accept && method==='DELETE'){
+        const owned=q("SELECT f.id FROM files f JOIN records r ON r.id=f.rid WHERE f.id=? AND r.uid=? AND r.type='exam'").get(accept[1],uid);
+        if(!owned)fail(404,'Anexo de exame não encontrado.');
+        q('DELETE FROM exam_acceptances WHERE file_id=?').run(owned.id);
+        return reply(200,{acceptance:null});
+      }
       if(accept && method==='POST'){
         const fileId=accept[1];
         const lookup=q(`SELECT f.text,x.method,x.complete FROM files f JOIN records r ON r.id=f.rid

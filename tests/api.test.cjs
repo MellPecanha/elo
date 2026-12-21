@@ -224,6 +224,14 @@ test('aceite do titular persiste por anexo e preserva o parecer na reanálise', 
   assert.deepEqual(rechecked.json.review,pending.review);
   const [updated]=(await request(api,'GET','/api/records',undefined,owner)).json.records;
   assert.deepEqual(updated.attachments,[{...pending,acceptance},sibling,compatible]);
+  const target='/api/files/'+pending.id+'/accept';
+  assert.equal((await request(api,'DELETE',target,undefined,other)).status,404);
+  assert.equal((await accept(pending.id,owner)).json.acceptance.acceptedAt,acceptance.acceptedAt);
+  for(let attempt=0;attempt<2;attempt++)
+    assert.deepEqual((await request(api,'DELETE',target,undefined,owner)).json,{acceptance:null});
+  const [reopened]=(await request(api,'GET','/api/records',undefined,owner)).json.records;
+  assert.deepEqual(reopened.attachments,[pending,sibling,compatible]);
+  assert.equal((await accept(pending.id,owner)).status,200);
 });
 
 test('documento de outro tipo ou exame legado divergente não recebe aceite', async t=>{
