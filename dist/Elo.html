@@ -332,6 +332,8 @@ dialog{color:var(--ink);padding:0;width:min(480px,calc(100% - 26px));max-height:
 .cl-review p,.cl-review dd,.cl-review dt,.cl-review blockquote{font-size:.82rem;line-height:1.45;margin:0}.cl-review dl{display:flex;flex-wrap:wrap;gap:9px 22px;margin:9px 0}.cl-review dt{font-size:.7rem}.cl-review dd{font-weight:600}.cl-review blockquote{padding:5px 0;font-style:italic}
 .cl-files li:has(.cl-review){flex-wrap:wrap;justify-content:flex-start}.cl-files li:has(.cl-review)>div{flex-basis:100%}
 .cl-review-wait,.cl-recheck{font-size:.8rem}.cl-recheck{background:none;border:0;text-decoration:underline;text-underline-offset:2px;color:var(--pine);padding:6px}
+.cl-compare{display:inline-flex;margin-bottom:16px}
+.cl-files [data-file-id]:focus{outline:2px solid var(--pine);outline-offset:2px}
 
 </style>
   <style>
@@ -610,17 +612,17 @@ dialog{color:var(--ink);padding:0;width:min(480px,calc(100% - 26px));max-height:
       <small>${html(method[review.method]||'Texto do arquivo')}${review.complete===false && review.data!=='unreadable'?' · Leitura parcial':''}</small></div>`;
   }
 
-  async function render(host,{sourceId}={}) {
+  async function render(host,{sourceId,fileId}={}) {
     const page=document.createElement('section');
     page.className='cl-page';
     host.replaceChildren(page);
     const fromHome=sourceId==='novo-exame';
     let records=[], opened=fromHome||sourceId==null?null:String(sourceId);
-    let query='', category='', status='';
+    let query='', category='', status='', focusedFile=fileId;
     const ui=window.CareUI, api=window.EloAccount.api;
     const announce = msg=>{if(page.isConnected)ui.toast(msg);};
 
-    function reload() {
+    function reload({afterSave=false}={}) {
       page.innerHTML='<p role="status" class="cl-message">Carregando prontuário…</p>';
       return api('/records').then(({records:items})=>{
         if (!page.isConnected) return;
@@ -628,7 +630,13 @@ dialog{color:var(--ink);padding:0;width:min(480px,calc(100% - 26px));max-height:
         showList();
         if (opened !== null) {
           const current = Array.from(page.querySelectorAll('[data-open]')).find(el=>el.dataset.open===opened);
-          if(current)current.focus();
+          if(current){
+            const detail=current.closest('article');
+            const file=Array.from(detail.querySelectorAll('[data-file-id]')).find(el=>el.dataset.fileId===focusedFile);
+            if(focusedFile && !file)announce('Este documento já não está disponível no registro.');
+            const target=file || (afterSave && detail.querySelector('.cl-compare')) || current;
+            target.focus();
+          }
           else {announce('O registro não está disponível no seu prontuário.');opened=null;}
         }
       }).catch(err=>{
@@ -695,8 +703,9 @@ dialog{color:var(--ink);padding:0;width:min(480px,calc(100% - 26px));max-height:
       };
     }
     function detail(r) {
-      return `<h3>Anotações e origem</h3><p class="cl-notes">${html(r.notes || 'Nenhuma anotação informada.')}</p>
-        <h3>Documentos anexados</h3>${r.attachments.length?`<ul class="cl-files">${r.attachments.map((a,i)=>`<li><div><strong>${html(a.name)}</strong><small>${fileSize(a.size)}</small>${r.type==='exam'?reviewPanel(a.review):''}${a.text ? `<details class="cl-transcript"><summary>Ler texto extraído</summary><p class="cl-notes">${html(a.text)}</p></details>` : '<small>Sem texto extraído. Consulte o arquivo original.</small>'}</div><button class="secondary" data-download="${i}" aria-label="Baixar ${html(a.name)}">${ui.icon('download',15)} Baixar</button>${r.type==='exam' && a.review?.status!=='compatible'?'<button type="button" class="cl-recheck" data-recheck="'+i+'">Conferir novamente</button>':''}</li>`).join('')}</ul>`:'<p>Nenhum anexo.</p>'}
+      const compare=r.type==='exam' && r.attachments.some(a=>a.review?.status==='compatible');
+      return `${compare?`<a class="primary cl-compare" href="#chat/comparar/${encodeURIComponent(r.id)}">Comparar com meu exame anterior</a>`:''}<h3>Anotações e origem</h3><p class="cl-notes">${html(r.notes || 'Nenhuma anotação informada.')}</p>
+        <h3>Documentos anexados</h3>${r.attachments.length?`<ul class="cl-files">${r.attachments.map((a,i)=>`<li data-file-id="${html(a.id)}" tabindex="-1" aria-label="${html(a.name)}"><div><strong>${html(a.name)}</strong><small>${fileSize(a.size)}</small>${r.type==='exam'?reviewPanel(a.review):''}${a.text ? `<details class="cl-transcript" ${String(a.id)===focusedFile?'open':''}><summary>Ler texto extraído</summary><p class="cl-notes">${html(a.text)}</p></details>` : '<small>Sem texto extraído. Consulte o arquivo original.</small>'}</div><button class="secondary" data-download="${i}" aria-label="Baixar ${html(a.name)}">${ui.icon('download',15)} Baixar</button>${r.type==='exam' && a.review?.status!=='compatible'?'<button type="button" class="cl-recheck" data-recheck="'+i+'">Conferir novamente</button>':''}</li>`).join('')}</ul>`:'<p>Nenhum anexo.</p>'}
         <div class="cl-actions"><button class="secondary" data-edit>Editar registro</button><button class="cl-text" data-delete>Excluir registro</button></div><div class="cl-confirm" hidden><p>Excluir este registro e todos os anexos?</p><button class="secondary" data-cancel>Cancelar</button><button class="cl-danger" data-confirm>Confirmar exclusão</button></div>`;
     }
     function edit(record) {
@@ -761,8 +770,9 @@ dialog{color:var(--ink);padding:0;width:min(480px,calc(100% - 26px));max-height:
           const result=await api(record?pathFor(record.id):'/records',{method:record?'PUT':'POST',body});
           if(!form.isConnected)return;
           opened=String(record?.id ?? result?.record?.id ?? result?.id ?? '');if(!opened)opened=null;
-          if(fromHome && opened)history.replaceState(null,'','#clinical/'+encodeURIComponent(opened));
-          query=category=status='';announce('Registro salvo.');await reload();
+          focusedFile=null;
+          if(opened)history.replaceState(null,'','#clinical/'+encodeURIComponent(opened));
+          query=category=status='';announce('Registro salvo.');await reload({afterSave:true});
         }catch(err){if(form.isConnected){error.textContent=err.message;fieldset.disabled=false;submit.textContent='Salvar registro';}}
       };
     }
@@ -839,10 +849,69 @@ dialog{color:var(--ink);padding:0;width:min(480px,calc(100% - 26px));max-height:
     const description=divergent?'com nome divergente':open?'aguardando revisão':'com nome e dados de exame conferidos';
     return {message:sources.length ? 'Anexos de exames '+description+'.' : 'Nenhum anexo de exame '+description+' no prontuário.',sources};
   }
-  function answer(question, records, previous=[]) {
+  // Only compare exact result lines. Qualifiers, ranges and reference tables can
+  // look like measurements after PDF extraction and are deliberately excluded.
+  const measures = [
+    {label:'Hemoglobina', unit:'g/dL'}, {label:'Hematócrito', unit:'%'},
+    {label:'Glicemia em jejum', unit:'mg/dL'}, {label:'Glicemia', unit:'mg/dL'}
+  ];
+  function measuredLines(record,measure){
+    const found=[];
+    const pattern=new RegExp('^'+normalize(measure.label)+'\\s*[:=]?\\s*(\\d{1,4}(?:[.,]\\d{1,2})?)\\s*'+measure.unit+'\\.?$','i');
+    for(const file of record.attachments || []){
+      if(examNote(file) || file.review.complete===false) continue;
+      for(const raw of (file.text||'').split(/\r?\n/)){
+        const line=raw.trim(), key=normalize(line);
+        if(/^(?:(?:valor(?:es)?|intervalos?|faixas?) de )?referencia\b|^(?:historico|resultados? anteriores?)\b/.test(key)) break;
+        const result=key.match(pattern);
+        if(result) found.push({record,file,line,value:result[1]});
+      }
+    }
+    return found;
+  }
+  function compare(q,records,recordId){
+    const exams=records.filter(r=>r.type==='exam' && r.attachments?.some(a=>!examNote(a)))
+      .sort((a,b)=>b.date.localeCompare(a.date));
+    const named=measures.find(m=>q.includes(normalize(m.label)));
+    const options=named && !recordId ? exams.filter(r=>measuredLines(r,named).length) : exams;
+    const current=recordId ? exams.find(r=>r.id===recordId) : options[0];
+    if(!current) return blank('Não encontrei um laudo conferido para iniciar esta comparação.');
+    if(!recordId && options[1]?.date===current.date) return blank('Há mais de um exame conferido na data mais recente. Abra o exame desejado no prontuário e escolha “Comparar com meu exame anterior”.');
+    const older=exams.filter(r=>r.date<current.date);
+    const citations=items=>items.map(({record,file,line})=>({...sourceFor(record,file),quote:line}));
+    const candidates=named ? [named] : measures;
+    // An unrecognized named marker should never silently select a different one.
+    const extra=words(q).filter(t=>!['comparar','compare','compara','comparacao','comparando','mudou','mudaram','mudanca','mudancas','desde','entre','anterior','anteriores','dois','duas','diferenca','diferencas','houve','variacao','variou','evolucao','hemograma','hemogramas','medida','indicador','outro','outros','comparado','comparados'].includes(t));
+    const labels=normalize(candidates.map(m=>m.label).join(' ')).split(/\s+/);
+    if(extra.some(t=>!labels.includes(t))) return blank('Para comparar, peça um dos indicadores disponíveis: hemoglobina, hematócrito ou glicemia (com ou sem a indicação de jejum).');
+    let single=null;
+    for(const measure of candidates){
+      const values=measuredLines(current,measure);
+      if(!values.length) continue;
+      if(values.length>1) return blank('O registro atual contém mais de uma medida de '+measure.label.toLowerCase()+'. Consulte os laudos para identificar a coleta.');
+      const latest=values[0];
+      single??={measure,latest};
+      for(let i=0;i<older.length;){
+        const day=older[i].date, matches=[];
+        while(i<older.length && older[i].date===day) matches.push(...measuredLines(older[i++],measure));
+        if(!matches.length) continue;
+        if(matches.length>1) return {message:'Há mais de uma medida anterior de '+measure.label.toLowerCase()+' com a mesma data no prontuário. Confira as fontes antes de comparar.',sources:citations(matches)};
+        const prior=matches[0];
+        const message=measure.label+' de '+prior.value+' '+measure.unit+' no registro de '+dated(day)+' e '+latest.value+' '+measure.unit+' no de '+dated(current.date)+'.';
+        return {message,sources:citations([prior,latest])};
+      }
+    }
+    if(single){
+      const {measure,latest}=single;
+      return {message:'Encontrei '+measure.label.toLowerCase()+' de '+latest.value+' '+measure.unit+' no registro de '+dated(current.date)+'. Nenhum laudo anterior conferido contém uma medida inequívoca do mesmo indicador na mesma unidade.',sources:citations([latest])};
+    }
+    return blank('Não identifiquei no laudo atual uma medida comparável com indicador, valor e unidade. Posso localizar o documento para consulta.');
+  }
+  function answer(question, records, previous=[], recordId=null) {
     const q = normalize(question);
     if(prohibited.test(q)) return blank('Diagnósticos, interpretação clínica e decisões de tratamento exigem avaliação profissional. Posso localizar o registro ou mostrar o que está escrito no documento.');
     if(!records.length) return blank('Seu prontuário ainda está vazio. Adicione um registro ou anexo na aba Prontuário para consultar aqui.');
+    if(recordId || /\bcompar(?:e|ar|a|acao)\b|\b(?:mudou|mudaram|variou|variacao|diferenca|evolucao)\b/.test(q) && /exame|laudo|resultado|hemograma|hemoglobina|hematocrito|glicemia/.test(q)) return compare(q,records,recordId);
     const review=reviewAnswer(q,records);
     if(review) return review;
     const pending = /pendenc|pendent|em aberto/.test(q);
@@ -948,14 +1017,14 @@ dialog{color:var(--ink);padding:0;width:min(480px,calc(100% - 26px));max-height:
     const panel=host.querySelector('.ec-chat'), log=panel.querySelector('.ec-log'), input=panel.querySelector('input'), hints=panel.querySelector('.ec-suggestions'), form=panel.querySelector('form'), clear=panel.querySelector('.ec-clear');
     visiblePanel=panel;
     const current=()=>version===generation && panel.isConnected;
-    let busy=false;
+    let busy=false, retryComparison=null;
     function message(turn){
       const pair=el('article','ec-turn');
       pair.append(el('p','ec-human',turn.question));
       const reply=el('div','ec-reply'); reply.append(el('p','ec-answer',turn.message));
       for(const source of turn.sources){
         const section=el('div','ec-source');
-        const link=el('a','ec-link',source.file || source.title);link.href='#clinical/'+encodeURIComponent(source.id);
+        const link=el('a','ec-link',source.file || source.title);link.href='#clinical/'+encodeURIComponent(source.id)+(source.fileId?'/'+encodeURIComponent(source.fileId):'');
         section.append(link,el('small','ec-meta',[source.file?'Documento anexado':'Registro do prontuário',source.type,source.file ? source.title : '',source.date,source.status].filter(Boolean).join(' · ')));
         if(source.reviewNote) section.append(el('p','ec-review',source.reviewNote));
         if(source.quote) section.append(el('blockquote','ec-quote',source.quote));
@@ -972,18 +1041,22 @@ dialog{color:var(--ink);padding:0;width:min(480px,calc(100% - 26px));max-height:
       log.scrollTop=log.scrollHeight;
     }
     function lock(value){busy=value;clear.disabled=busy||!turns.length;form.querySelector('button').disabled=busy;for(const btn of hints.children)btn.disabled=busy;}
-    async function send(q){
+    async function send(q,recordId=null){
       q=q.trim();if(!q || busy)return;
+      if(!recordId && retryComparison?.question===q) recordId=retryComparison.recordId;
+      retryComparison=null;
       lock(true);input.value='';const waiting=el('p','ec-meta','Consultando o prontuário…');log.append(waiting);log.scrollTop=log.scrollHeight;
       try {
         const {records}=await window.EloAccount.api('/records');
         if(!current())return;
         const prior=turns.at(-1)?.sources || [];
-        turns.push({question:q,...answer(q,records,prior)});
+        turns.push({question:q,...answer(q,records,prior,recordId)});
+        if(recordId) window.history.replaceState(null,'','#chat');
         if(turns.length>40)turns.shift();
         refresh();
       }catch(error){
         if(!current())return;
+        if(recordId) retryComparison={question:q,recordId};
         waiting.remove();log.append(el('p','ec-error',error.message||'Não foi possível consultar o prontuário. Tente novamente.'));input.value=q;
       }finally{if(current()){lock(false);input.focus();}}
     }
@@ -1004,6 +1077,8 @@ dialog{color:var(--ink);padding:0;width:min(480px,calc(100% - 26px));max-height:
     form.onsubmit=e=>{e.preventDefault();send(input.value);};
     clear.onclick=()=>{turns=[];refresh();input.focus();};
     refresh();
+    const selection=window.location.hash.match(/^#chat\/comparar\/([a-f0-9-]{36})$/i);
+    if(selection) send('Comparar com meu exame anterior',selection[1]);
   }
   window.EloChat=Object.freeze({render,reset});
 })();
@@ -1838,8 +1913,8 @@ dialog{color:var(--ink);padding:0;width:min(480px,calc(100% - 26px));max-height:
       document.querySelector('#period').onchange=e=>{period=Number(e.target.value);render();document.querySelector('#period').focus();};
       host.querySelectorAll('[data-metric]').forEach(btn=>btn.onclick=()=>selectMetric(btn.dataset.metric,btn.classList.contains('metric-card')?'tile':'tab'));
     }else if(r==='clinical'){
-      const sourceId=location.hash.split('/')[1];
-      window.EloClinic.render(host,{sourceId});
+      const [, sourceId, fileId]=location.hash.split('/');
+      window.EloClinic.render(host,{sourceId,fileId});
     }else if(r==='chat') window.EloChat.render(host);
     else window.CareViews.render(r,host);
     if (lastRoute && lastRoute!==r) { window.scrollTo(0,0); main.focus({preventScroll:true}); }

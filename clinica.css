@@ -50,3 +50,5 @@
 .cl-review p,.cl-review dd,.cl-review dt,.cl-review blockquote{font-size:.82rem;line-height:1.45;margin:0}.cl-review dl{display:flex;flex-wrap:wrap;gap:9px 22px;margin:9px 0}.cl-review dt{font-size:.7rem}.cl-review dd{font-weight:600}.cl-review blockquote{padding:5px 0;font-style:italic}
 .cl-files li:has(.cl-review){flex-wrap:wrap;justify-content:flex-start}.cl-files li:has(.cl-review)>div{flex-basis:100%}
 .cl-review-wait,.cl-recheck{font-size:.8rem}.cl-recheck{background:none;border:0;text-decoration:underline;text-underline-offset:2px;color:var(--pine);padding:6px}
+.cl-compare{display:inline-flex;margin-bottom:16px}
+.cl-files [data-file-id]:focus{outline:2px solid var(--pine);outline-offset:2px}

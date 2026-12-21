@@ -37,17 +37,17 @@
       <small>${html(method[review.method]||'Texto do arquivo')}${review.complete===false && review.data!=='unreadable'?' · Leitura parcial':''}</small></div>`;
   }
 
-  async function render(host,{sourceId}={}) {
+  async function render(host,{sourceId,fileId}={}) {
     const page=document.createElement('section');
     page.className='cl-page';
     host.replaceChildren(page);
     const fromHome=sourceId==='novo-exame';
     let records=[], opened=fromHome||sourceId==null?null:String(sourceId);
-    let query='', category='', status='';
+    let query='', category='', status='', focusedFile=fileId;
     const ui=window.CareUI, api=window.EloAccount.api;
     const announce = msg=>{if(page.isConnected)ui.toast(msg);};
 
-    function reload() {
+    function reload({afterSave=false}={}) {
       page.innerHTML='<p role="status" class="cl-message">Carregando prontuário…</p>';
       return api('/records').then(({records:items})=>{
         if (!page.isConnected) return;
@@ -55,7 +55,13 @@
         showList();
         if (opened !== null) {
           const current = Array.from(page.querySelectorAll('[data-open]')).find(el=>el.dataset.open===opened);
-          if(current)current.focus();
+          if(current){
+            const detail=current.closest('article');
+            const file=Array.from(detail.querySelectorAll('[data-file-id]')).find(el=>el.dataset.fileId===focusedFile);
+            if(focusedFile && !file)announce('Este documento já não está disponível no registro.');
+            const target=file || (afterSave && detail.querySelector('.cl-compare')) || current;
+            target.focus();
+          }
           else {announce('O registro não está disponível no seu prontuário.');opened=null;}
         }
       }).catch(err=>{
@@ -122,8 +128,9 @@
       };
     }
     function detail(r) {
-      return `<h3>Anotações e origem</h3><p class="cl-notes">${html(r.notes || 'Nenhuma anotação informada.')}</p>
-        <h3>Documentos anexados</h3>${r.attachments.length?`<ul class="cl-files">${r.attachments.map((a,i)=>`<li><div><strong>${html(a.name)}</strong><small>${fileSize(a.size)}</small>${r.type==='exam'?reviewPanel(a.review):''}${a.text ? `<details class="cl-transcript"><summary>Ler texto extraído</summary><p class="cl-notes">${html(a.text)}</p></details>` : '<small>Sem texto extraído. Consulte o arquivo original.</small>'}</div><button class="secondary" data-download="${i}" aria-label="Baixar ${html(a.name)}">${ui.icon('download',15)} Baixar</button>${r.type==='exam' && a.review?.status!=='compatible'?'<button type="button" class="cl-recheck" data-recheck="'+i+'">Conferir novamente</button>':''}</li>`).join('')}</ul>`:'<p>Nenhum anexo.</p>'}
+      const compare=r.type==='exam' && r.attachments.some(a=>a.review?.status==='compatible');
+      return `${compare?`<a class="primary cl-compare" href="#chat/comparar/${encodeURIComponent(r.id)}">Comparar com meu exame anterior</a>`:''}<h3>Anotações e origem</h3><p class="cl-notes">${html(r.notes || 'Nenhuma anotação informada.')}</p>
+        <h3>Documentos anexados</h3>${r.attachments.length?`<ul class="cl-files">${r.attachments.map((a,i)=>`<li data-file-id="${html(a.id)}" tabindex="-1" aria-label="${html(a.name)}"><div><strong>${html(a.name)}</strong><small>${fileSize(a.size)}</small>${r.type==='exam'?reviewPanel(a.review):''}${a.text ? `<details class="cl-transcript" ${String(a.id)===focusedFile?'open':''}><summary>Ler texto extraído</summary><p class="cl-notes">${html(a.text)}</p></details>` : '<small>Sem texto extraído. Consulte o arquivo original.</small>'}</div><button class="secondary" data-download="${i}" aria-label="Baixar ${html(a.name)}">${ui.icon('download',15)} Baixar</button>${r.type==='exam' && a.review?.status!=='compatible'?'<button type="button" class="cl-recheck" data-recheck="'+i+'">Conferir novamente</button>':''}</li>`).join('')}</ul>`:'<p>Nenhum anexo.</p>'}
         <div class="cl-actions"><button class="secondary" data-edit>Editar registro</button><button class="cl-text" data-delete>Excluir registro</button></div><div class="cl-confirm" hidden><p>Excluir este registro e todos os anexos?</p><button class="secondary" data-cancel>Cancelar</button><button class="cl-danger" data-confirm>Confirmar exclusão</button></div>`;
     }
     function edit(record) {
@@ -188,8 +195,9 @@
           const result=await api(record?pathFor(record.id):'/records',{method:record?'PUT':'POST',body});
           if(!form.isConnected)return;
           opened=String(record?.id ?? result?.record?.id ?? result?.id ?? '');if(!opened)opened=null;
-          if(fromHome && opened)history.replaceState(null,'','#clinical/'+encodeURIComponent(opened));
-          query=category=status='';announce('Registro salvo.');await reload();
+          focusedFile=null;
+          if(opened)history.replaceState(null,'','#clinical/'+encodeURIComponent(opened));
+          query=category=status='';announce('Registro salvo.');await reload({afterSave:true});
         }catch(err){if(form.isConnected){error.textContent=err.message;fieldset.disabled=false;submit.textContent='Salvar registro';}}
       };
     }

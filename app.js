@@ -141,8 +141,8 @@
       document.querySelector('#period').onchange=e=>{period=Number(e.target.value);render();document.querySelector('#period').focus();};
       host.querySelectorAll('[data-metric]').forEach(btn=>btn.onclick=()=>selectMetric(btn.dataset.metric,btn.classList.contains('metric-card')?'tile':'tab'));
     }else if(r==='clinical'){
-      const sourceId=location.hash.split('/')[1];
-      window.EloClinic.render(host,{sourceId});
+      const [, sourceId, fileId]=location.hash.split('/');
+      window.EloClinic.render(host,{sourceId,fileId});
     }else if(r==='chat') window.EloChat.render(host);
     else window.CareViews.render(r,host);
     if (lastRoute && lastRoute!==r) { window.scrollTo(0,0); main.focus({preventScroll:true}); }
