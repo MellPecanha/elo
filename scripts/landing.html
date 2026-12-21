@@ -3,27 +3,35 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f6f7f0">
-  <meta name="description" content="Reúna seus exames, medicamentos e documentos no Elo. Converse com seu prontuário e consulte a fonte de cada resposta.">
+  <meta name="theme-color" content="#183d2f">
+  <meta name="description" content="Guarde exames, medicamentos e consultas em um só histórico. Pergunte ao Elo e veja o documento de onde saiu a resposta.">
   <title>Elo · Seu prontuário em uma conversa</title>
   <link rel="icon" href="elo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="landing.css">
+  <link rel="stylesheet" href="avatar.css">
+  <link rel="stylesheet" href="gemeo.css">
   <script defer src="landing.js"></script>
+  <script defer src="avatar.js"></script>
+  <script defer src="gemeo.js"></script>
 </head>
 <body id="inicio">
   <a class="skip" href="#conteudo">Pular para o conteúdo</a>
   <header class="mast">
     <div class="wrap mast-inner">
       <a class="wordmark" href="#inicio" aria-label="Elo, início"><img src="elo.svg" alt="" width="36" height="36">elo</a>
-      <nav aria-label="Navegação principal"><a href="#assistente">Como funciona</a><a href="#duvidas">Dúvidas</a></nav>
-      <a class="entry" href="/app">Entrar <span aria-hidden="true">↗</span></a>
+      <nav aria-label="Navegação principal"><a href="#assistente">Assistente</a><a class="wide" href="#comparar">Comparar exames</a><a class="wide" href="#compartilhar">Compartilhar</a><a href="#duvidas">Dúvidas</a></nav>
+      <a class="entry" href="/app">Entrar</a>
     </div>
   </header>
   <main id="conteudo">
-    <!-- hero -->
+    <section class="hero" aria-labelledby="titulo">
+      <div class="wrap hero-inner">
+      <!-- hero-copy -->
+      </div>
+    </section>
     <section id="assistente" class="showcase" aria-labelledby="titulo-assistente">
-      <div class="wrap showcase-inner">
-        <div class="showcase-copy"><p class="eyebrow"><i aria-hidden="true"></i> Como funciona</p><h2 id="titulo-assistente">Do seu documento <br>à <em>resposta.</em></h2><p>Continue a conversa com uma das perguntas sugeridas. O Elo consulta os documentos de um prontuário fictício e mostra onde encontrou cada informação.</p></div>
+      <div class="wrap split">
+        <div class="copy"><h2 id="titulo-assistente">Pergunte do seu jeito</h2><p>“Onde vai ser meu retorno?” “Já saiu o hemograma?” O Elo procura no seu prontuário, responde e mostra o trecho que encontrou.</p><p>Toque em uma pergunta para continuar a conversa.</p></div>
         <div class="example">
           <div class="example-head"><span><img src="elo.svg" alt="" width="30" height="30"> Pergunte ao Elo</span><small>Exemplo fictício</small></div>
           <div id="example-response" role="region" aria-label="Histórico da conversa de exemplo" tabindex="0">
@@ -39,15 +47,46 @@
         </div>
       </div>
     </section>
-    <section id="duvidas" class="faq wrap" aria-labelledby="titulo-duvidas">
-      <h2 id="titulo-duvidas">Dúvidas frequentes</h2>
-      <div class="faq-list">
-        <details><summary>Preciso usar meu CPF para experimentar?</summary><p>Você pode explorar o Elo com uma conta de teste. Selecione “Experimentar com dados fictícios” e depois “Entrar”. O prontuário de exemplo já contém exames, hábitos e pendências.</p></details>
-        <details><summary>Quais registros posso guardar?</summary><p>Você pode registrar exames, cirurgias, medicamentos, consultas, alergias e anotações. Cada registro aceita até três anexos em PDF, PNG, JPEG ou TXT, de até 4 MiB cada.</p></details>
-        <details><summary>O Elo interpreta resultados de exames?</summary><p>O Elo localiza e resume informações registradas, mostra as fontes e pode comparar valores de laudos compatíveis. A interpretação dos resultados e o diagnóstico cabem ao profissional de saúde que acompanha você.</p></details>
+    <section id="comparar" class="compare wrap" aria-labelledby="titulo-comparar">
+      <div class="copy"><h2 id="titulo-comparar">Seu exame novo ao lado do anterior</h2><p>Guardou um laudo novo? Peça a comparação. O Elo procura hemoglobina, hematócrito ou glicemia nos laudos anteriores e mostra os valores, as datas e os dois documentos.</p></div>
+      <figure>
+        <div class="readings">
+          <div><span>Laudo de 10/03/2026</span><strong>14,2 <small>g/dL</small></strong></div>
+          <div class="latest"><span>Laudo de 13/12/2026</span><strong>13,8 <small>g/dL</small></strong></div>
+        </div>
+        <figcaption><strong>Hemoglobina.</strong> Valores fictícios. O Elo mostra os números. Quem interpreta é o profissional que acompanha você.</figcaption>
+      </figure>
+    </section>
+    <section id="compartilhar" class="share" aria-labelledby="titulo-compartilhar">
+      <div class="wrap split">
+        <div class="copy"><h2 id="titulo-compartilhar">Compartilhe só o que a consulta pede</h2><p>Marque os registros e escolha por quanto tempo o link vale. Quem recebe não precisa criar conta, e você encerra o acesso quando quiser.</p></div>
+        <div class="link-card">
+          <ul><li>Hemograma de acompanhamento</li><li>Consulta de retorno</li><li class="off">Artroscopia de joelho <small>fora do link</small></li></ul>
+          <p><span>Validade do link</span><strong>24 horas</strong></p>
+          <small>Exemplo fictício. A validade vai de 1 hora a 30 dias, ou sem expiração.</small>
+        </div>
       </div>
     </section>
+    <!-- rotina -->
+    <section id="duvidas" class="faq wrap split" aria-labelledby="titulo-duvidas">
+      <h2 id="titulo-duvidas">Dúvidas frequentes</h2>
+      <div class="faq-list">
+        <details><summary>Preciso usar meu CPF para experimentar?</summary><p>Não. Escolha “Experimentar com dados fictícios” e depois “Entrar”. A conta de teste já vem com exames, hábitos e pendências de exemplo.</p></details>
+        <details><summary>Quais registros posso guardar?</summary><p>Exames, cirurgias, medicamentos, consultas, alergias e anotações. Cada registro aceita até três anexos em PDF, PNG, JPEG ou TXT, de até 4 MiB cada.</p></details>
+        <details><summary>Onde ficam os meus dados?</summary><p>No computador em que o Elo está instalado. Cada conta é protegida por senha, mas o banco de dados e os anexos ainda não são criptografados em disco. Esta versão é uma demonstração, então prefira dados fictícios.</p></details>
+        <details><summary>O link compartilhado abre em outros aparelhos?</summary><p>Na instalação padrão, o link abre somente no computador que executa o Elo. Para abrir em outros aparelhos, é preciso configurar um domínio HTTPS próprio.</p></details>
+        <details><summary>O Elo interpreta resultados de exames?</summary><p>Não. O Elo encontra o que está registrado, mostra a fonte e compara valores de laudos compatíveis. O diagnóstico e a interpretação cabem ao profissional de saúde que acompanha você.</p></details>
+      </div>
+    </section>
+    <section class="closing" aria-labelledby="titulo-final">
+      <div class="wrap"><h2 id="titulo-final">Conheça o Elo por dentro</h2><p>Abra um prontuário de exemplo, com oito registros e quatro semanas de hábitos fictícios, e faça suas perguntas.</p><a class="button" href="/app?demo=1">Experimentar com dados fictícios</a></div>
+    </section>
   </main>
-  <footer><div class="wrap footer-inner"><a class="wordmark" href="#inicio" aria-label="Elo, voltar ao início"><img src="elo.svg" alt="" width="28" height="28">elo</a><a class="text-link" href="/app">Acessar meu prontuário <span aria-hidden="true">↗</span></a></div></footer>
+  <footer><div class="wrap footer-inner"><a class="wordmark" href="#inicio" aria-label="Elo, voltar ao início"><img src="elo.svg" alt="" width="28" height="28">elo</a><a class="text-link" href="/app">Acessar meu prontuário</a></div></footer>
+  <template id="avatar-modelos">
+    <img data-model="mulher" src="avatar-mulher.webp" alt="Mulher">
+    <img data-model="homem" src="avatar-homem.webp" alt="Homem">
+    <img data-model="crianca" src="avatar-crianca.webp" alt="Criança">
+  </template>
 </body>
 </html>

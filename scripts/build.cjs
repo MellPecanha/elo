@@ -20,17 +20,16 @@ function bundlePage(document) {
   return document;
 }
 const landing = read('scripts/landing.html');
-function writeLanding(file, hero, head = '') {
-  const document = landing.replace('</head>', head+'\n</head>').replace('    <!-- hero -->', () => read(hero).trimEnd());
+// O painel do gêmeo aparece uma única vez por página: no hero ou na seção de rotina.
+function writeLanding(file, heroCopy, routine='') {
+  const document = landing
+    .replace('      <!-- hero-copy -->', () => read(heroCopy).trimEnd())
+    .replace('    <!-- rotina -->\n', () => routine && read(routine))
+    .replace('<!-- gemeo -->', () => read('scripts/gemeo-painel.html').trimEnd());
   fs.writeFileSync(path.join(root, file), bundlePage(document));
 }
-writeLanding('index.html', 'scripts/hero-foto.html');
-writeLanding('gemeo.html', 'scripts/hero-gemeo.html', [
-  '<link rel="stylesheet" href="avatar.css">',
-  '<link rel="stylesheet" href="gemeo.css">',
-  '<script defer src="avatar.js"></script>',
-  '<script defer src="gemeo.js"></script>'
-].join('\n'));
+writeLanding('index.html', 'scripts/hero-prontuario.html', 'scripts/secao-rotina.html');
+writeLanding('gemeo.html', 'scripts/hero-gemeo.html');
 fs.mkdirSync(path.join(root, 'dist'), {recursive:true});
 fs.writeFileSync(path.join(root, 'dist', 'Elo.html'), bundlePage(read('paciente.html')));
 console.log('Landing pronta em index.html e edição portátil em dist/Elo.html');

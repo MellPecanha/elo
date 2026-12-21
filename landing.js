@@ -21,7 +21,7 @@
     },
     protocolo: {
       question: 'Qual é o protocolo dessa consulta?',
-      answer: 'Tem, sim. O protocolo do seu retorno é JAR-619.',
+      answer: 'O protocolo do seu retorno é JAR-619.',
       source: 'Agendamento de retorno',
       excerpt: '“Protocolo do retorno: JAR-619.”',
       next: ['pendencia', 'hemograma']
@@ -102,4 +102,37 @@
 
   showOptions(firstOptions);
   controls.hidden = false;
+
+  // O conteúdo só espera pela rolagem quando há suporte e a pessoa aceita movimento.
+  if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+  function countReading(figure) {
+    const [from, to] = [...figure.querySelectorAll('.readings strong')].map(node => node.firstChild);
+    const parse = node => Number(node.data.trim().replace(',', '.'));
+    const start = parse(from), end = parse(to), final = to.data;
+    let began;
+    function step(now) {
+      began ??= now;
+      const progress = Math.max(0, Math.min(1, (now - began - 500) / 1100));
+      if (progress === 1) { to.data = final; return; }
+      to.data = (start + (end - start) * progress).toFixed(1).replace('.', ',') + ' ';
+      requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
+  const observer = new IntersectionObserver(entries => {
+    for (const {isIntersecting, target} of entries) {
+      if (!isIntersecting) continue;
+      observer.unobserve(target);
+      target.classList.remove('waiting');
+      target.classList.add('seen');
+      if (target.matches('.compare figure')) countReading(target);
+    }
+  }, {rootMargin: '0px 0px -10% 0px'});
+  for (const target of document.querySelectorAll('.split > *, .compare > *, .closing .wrap')) {
+    if (target.getBoundingClientRect().top < innerHeight) continue;
+    target.classList.add('waiting');
+    observer.observe(target);
+  }
 })();

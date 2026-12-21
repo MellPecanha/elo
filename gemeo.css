@@ -2,6 +2,7 @@
 .twin-preview header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px 12px; padding: 23px clamp(17px, 3vw, 35px) 0; }
 .twin-preview h2 { font-size: clamp(21px, 2.2vw, 30px); letter-spacing: -.05em; line-height: 1.25; }
 .twin-preview header small { color: #d1dcc3; font-size: 12px; }
-#twin-view { height: clamp(250px, 27vw, 385px); }
-#twin-view > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.hero .twin-preview { background: #214a3a; }
+#twin-view { height: clamp(250px, 27vw, 385px); overflow: hidden; }
+#twin-view > img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center top; }
 .twin-reading { margin: 0 clamp(17px, 3vw, 35px); padding: 15px 0 19px; border-top: 1px solid #536951; color: #e4edcf; font-size: 15px; line-height: 1.5; }

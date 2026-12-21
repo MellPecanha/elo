@@ -1,6 +1,5 @@
 (() => {
   const host = document.getElementById('twin-view');
-  if (!document.createElement('canvas').getContext('2d')) return;
   const reading = document.querySelector('.twin-reading');
   const record = {date:'2026-12-01', sleep:7, water:1.5, steps:6000};
   const state = {records:[record], profile:{goalSleep:8, goalWater:2, goalSteps:8000}};
