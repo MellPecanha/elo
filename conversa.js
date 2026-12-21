@@ -8,8 +8,8 @@
     consultation: ['Consulta', /\bconsultas?\b/],
     note: ['Anotação', /\b(anotacao|anotacoes)\b/]
   };
-  const statuses = {pending:'Pendente', recorded:'Registrado', active:'Ativo', finished:'Concluído'};
-  const prompts = ['Quais registros estão pendentes?', 'Localize meus documentos', 'Quais exames precisam de revisão?', 'Quais medicamentos estão ativos?'];
+  const statuses = {pending:'Pendente', recorded:'Registrado', active:'Em acompanhamento', finished:'Concluído'};
+  const prompts = ['Qual é a minha próxima consulta?', 'Resuma meu último exame', 'Quais registros estão pendentes?', 'Localize meus documentos', 'Quais medicamentos estão ativos?'];
   const normalize = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const stop = new Set(normalize('a ao aos as algo algum alguma quais qual quando quanto foi foram faz é e eu que quem onde com tem tenho consta constam existem existe estava estão esta está esse essa este esta isso isto ele ela dele dela deles delas me meu minha meus minhas o os um uns uma umas de da das do dos em na nas no nos por para pelo pela sobre se como mais sao ou pode poderia favor por favor listar lista liste listar mostre mostrar busque buscar encontre encontrar localize localizar achar resuma resumir resume resumo resumos consulte consultar fale diga conte explique informar informaçoes informacao ver veja valor valores resultado resultados medido registrados registrado registrada registrados registradas registro registros historico clinico clinica prontuario pessoal dados quais documento documentos arquivo arquivos anexos anexo laudo laudos exame exames cirurgia cirurgias cirurgia operacao operacoes medicamento medicamentos remedio remedios medicacao medicacoes alergia alergias consulta consultas anotacao anotacoes ultimo ultima ultimos ultimas recente recentes primeiro primeira ativo ativa ativos ativas andamento uso pendente pendentes pendencia pendencias aberto abertas abertos concluido concluidos concluida concluidas finalizado finalizada encerrados todos todas tudo geral de novo mesmo mesma detalhes texto conteudo conteudos data datas nome nomes id dia quero gostaria preciso saber registrado mencionados mencionadas marcaram marcada marcadas pela exatamente caso realizar realizadas realizado submetido fiz ja textuais texto lido durante atualmente teve havia ha possui resumo resumido tomo tomando uso usando utiliza utilizado utilizo fazer feito feitos fizera preciso conseguir consegue porfavor acompanhamento utilizacao procurar procure descreva explique conta relacione relacao descricao nos mostrem').split(/\s+/));
   const prohibited = /o que (?:eu )?tenho|estou saudavel|isso (?:indica|sugere|significa)|qual (?:a minha|minha) doenca|(?:pode|posso) ser (?:uma? )?(?:doenca|cancer|diabetes)|diagnosti|prescrev|prescri[çc]ao para mim|prescreva|receite|interpret|prognostic|automedic|devo|deveria|recomend|e (?:normal|grave|alto|baixo|perigoso|seguro|preocupante)|est[aã] (?:normal|grave|alto|baixo|perigoso|seguro|alterad)|estou (?:com|doente)|tenho (?:risco|cancer|diabetes|hipertensao)|qual (?:a )?(?:doenca|tratamento)|(?:o que|como) (?:tratar|tomar|fazer|significa)|(?:qual|quanto|quantas?) (?:a )?dose (?:devo|ideal|certa)|posso (?:tomar|parar|aumentar|reduzir|usar|misturar)|(?:suspender|ajustar|mudar|alterar) (?:a |o |minha |meu )?(?:dose|tratamento|medicamento)|cura para/;
@@ -309,6 +309,7 @@
       else if(detail && source.quote && /^hor[aá]rio(?: do retorno| da consulta)?\s*:\s*\d{1,2}(?:h|:)\d{2}\.?$/i.test(source.quote)) message='O horário que consta no registro é '+source.quote.split(/:\s+/).at(-1).replace(/\.$/,'')+'.';
       else if(detail && /^local\s*:\s*[^\n]+$/i.test(source.quote)) message='O local que consta no registro é '+source.quote.replace(/^local\s*:\s*/i,'').replace(/\.$/,'')+'.';
       else if(asksProtocol && /^protocolo[^:]*:\s*[\w-]+\.?$/i.test(source.quote)) message='O protocolo é '+source.quote.split(/:\s*/).at(-1).replace(/\.$/,'')+'.';
+      else if(active && !detail && !files && !summary && !terms.length) message='“'+source.title+'” aparece como ativo no seu prontuário.';
       else if(detail && source.quote) message='No registro “'+source.title+'”, consta:\n'+source.quote;
       else if(source.quote) message='Em “'+source.title+'”, encontrei este trecho:\n'+source.quote;
       else message='Achei “'+source.title+'”, registrado em '+source.date+'.';
@@ -321,41 +322,175 @@
 
   if(typeof module==='object' && module.exports) module.exports={answer};
   if(typeof window==='undefined') return;
-  let turns=[], generation=0, visiblePanel=null;
-  function reset(){ generation++; turns=[]; visiblePanel?.replaceChildren(); visiblePanel=null; }
+  let turns=[], generation=0, visiblePanel=null, welcomed=false;
+  function reset(){ generation++; turns=[]; welcomed=false; visiblePanel?.replaceChildren(); visiblePanel=null; }
   function el(tag, cls, text){
     const node=document.createElement(tag); if(cls)node.className=cls;
     if(text!==undefined)node.textContent=text;
     return node;
   }
+  const icon=(name,size)=>window.CareUI.icon(name,size);
+  const day=iso=>new Date(iso+'T12:00:00');
+  const shortDate=iso=>{
+    const time=el('time');
+    time.dateTime=iso;
+    time.append(el('b','',day(iso).getDate()),day(iso).toLocaleDateString('pt-BR',{month:'short'}).replace('.',''));
+    return time;
+  };
+  function badge(name){
+    const node=el('span','home-icon');
+    node.innerHTML=icon(name,21);
+    return node;
+  }
+  function recordLink(record,file){
+    const link=el('a');
+    link.href='#clinical/'+encodeURIComponent(record.id)+(file?'/'+encodeURIComponent(file.id):'');
+    return link;
+  }
+  function textBlock(title,detail){
+    const block=el('span','home-text');
+    block.append(el('strong','',title),el('small','',detail));
+    return block;
+  }
+  function countdown(iso){
+    const days=Math.round((day(iso)-day(window.CareData.today()))/86400000);
+    return days===0?'hoje':days===1?'amanhã':'em '+days+' dias';
+  }
+  // Os registros chegam do mais recente para o mais antigo.
+  function overview(records){
+    const today=window.CareData.today();
+    const agenda=records.filter(r=>['exam','consultation','surgery'].includes(r.type) && r.date>=today && (r.status==='pending' || r.date>today) && r.status!=='finished')
+      .sort((a,b)=>a.date.localeCompare(b.date));
+    const next=agenda[0];
+    const reviews=records.filter(r=>r.type==='exam').flatMap(record=>record.attachments.filter(needsPatientReview).map(file=>({record,file})))
+      .sort((a,b)=>(b.file.review?.identity==='mismatch')-(a.file.review?.identity==='mismatch'));
+    const pending=records.filter(r=>r.status==='pending' && !agenda.includes(r)).sort((a,b)=>a.date.localeCompare(b.date)).map(record=>({record}));
+    return {next,later:agenda.slice(1,3),todo:[...reviews,...pending],recent:records.filter(r=>r.date<=today && r.status!=='pending').slice(0,4)};
+  }
+  function showNext(card,next,later){
+    card.replaceChildren();
+    if(!next){
+      card.className='home-next empty';
+      const add=el('a','ec-link','Abrir prontuário');add.href='#clinical';
+      card.append(el('h2','','Próximo compromisso'),el('p','','Nenhuma consulta ou exame marcado.'),add);
+      return;
+    }
+    card.className='home-next';
+    const link=recordLink(next), row=el('span','home-row');
+    row.append(badge(next.type),textBlock(next.title,types[next.type][0]+' · '+countdown(next.date)),shortDate(next.date));
+    link.append(row);
+    card.append(el('h2','','Próximo compromisso'),link);
+    if(!later.length) return;
+    const list=el('ul');
+    for(const record of later){
+      const item=el('li'), more=recordLink(record);
+      more.append(el('span','',record.title),el('small','',day(record.date).toLocaleDateString('pt-BR',{day:'numeric',month:'short'}).replace('.','')));
+      item.append(more);list.append(item);
+    }
+    card.append(list);
+  }
+  function showTodo(card,todo){
+    const head=el('header');
+    head.append(el('h2','','Esperando por você'));
+    card.replaceChildren(head);
+    if(!todo.length){card.append(el('p','','Tudo em dia. Nenhum documento ou registro pendente.'));return;}
+    head.append(el('span','home-count',todo.length));
+    const list=el('ul');
+    for(const {record,file} of todo.slice(0,3)){
+      const item=el('li'), link=recordLink(record,file);
+      link.append(badge(file?'file':record.type),textBlock(file?.name||record.title,file?(file.review?.identity==='mismatch'?'O nome no arquivo é de outra pessoa.':file.review?.data==='unreadable'?'Não conseguimos ler o arquivo. Confira o original.':'Confira se este documento é seu.'):'Pendente desde '+dated(record.date)),el('span','home-go',file?'Revisar':'Abrir'));
+      item.append(link);list.append(item);
+    }
+    card.append(list);
+    if(todo.length>3){const all=el('a','ec-link','Ver todos no prontuário');all.href='#clinical';card.append(all);}
+  }
+  function showRecent(card,recent,total){
+    const head=el('header'), all=el('a','ec-link',total?'Ver prontuário':'Guardar um exame');
+    all.href=total?'#clinical':'#clinical/novo-exame';
+    head.append(el('h2','','Últimos registros'),all);
+    card.replaceChildren(head);
+    if(!recent.length){card.append(el('p','',total?'Seus registros concluídos vão aparecer aqui.':'Seu histórico começa com o primeiro registro. Pode ser um exame, uma consulta ou uma receita.'));return;}
+    const list=el('ul','home-line');
+    for(const record of recent){
+      const item=el('li'), link=recordLink(record), files=record.attachments.length;
+      link.append(badge(record.type),textBlock(record.title,[types[record.type]?.[0],statuses[record.status],files?files+(files===1?' anexo':' anexos'):''].filter(Boolean).join(' · ')),shortDate(record.date));
+      item.append(link);list.append(item);
+    }
+    card.append(list);
+  }
+  function showHabits(card){
+    const {records,profile}=window.CareData.getState(), today=window.CareData.today();
+    const record=records.find(r=>r.date===today);
+    const format=n=>n.toLocaleString('pt-BR',{maximumFractionDigits:1});
+    const head=el('header'), all=el('a','ec-link','Ver evolução');
+    all.href='#overview';
+    head.append(el('h2','','Hábitos de hoje'),all);
+    const rings=el('ul','home-rings');
+    for(const [key,name,unit,goal] of [['sleep','Sono','h',profile.goalSleep],['steps','Passos','',profile.goalSteps],['water','Água','L',profile.goalWater]]){
+      const item=el('li'), share=record?Math.min(1,record[key]/goal):0;
+      item.innerHTML='<svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="34"/><circle class="value" cx="40" cy="40" r="34" pathLength="100" stroke-dasharray="'+(share*100)+' 200"'+(share?'':' stroke="none"')+'/></svg><span class="home-ring-icon">'+icon(key,22)+'</span>';
+      item.append(el('strong','',record?format(record[key])+(unit?' '+unit:''):'—'),el('small','',name),el('small','','meta '+format(goal)+(unit?' '+unit:'')));
+      rings.append(item);
+    }
+    card.replaceChildren(head,rings);
+    if(!record){
+      const button=el('button','secondary','Registrar o dia');
+      button.type='button';
+      button.onclick=()=>window.CareUI.openRecord();
+      card.append(button);
+    }
+    const missions=window.CareData.getMissions(window.CareData.getState()), done=missions.filter(m=>m.done).length;
+    const plan=el('a','home-plan');
+    plan.href='#plan';
+    plan.append(textBlock('Plano de hoje',done+' de '+missions.length+' missões concluídas'),el('span','home-go','Abrir'));
+    card.append(plan);
+  }
+  function summaryLine({next,todo},total){
+    if(!total) return 'Guarde seu primeiro exame e comece seu histórico.';
+    const waiting=todo.length ? (todo.length===1?'1 item espera':todo.length+' itens esperam')+' por você' : '';
+    if(next) return 'Seu próximo compromisso é '+countdown(next.date)+(waiting?', e '+waiting:'')+'.';
+    return waiting ? waiting[0].toUpperCase()+waiting.slice(1)+'.' : 'Está tudo em dia no seu prontuário.';
+  }
   function render(host){
     const version=++generation;
-    host.innerHTML=`<section class="ec-chat" aria-labelledby="ec-title">
-      <header class="ec-bar">
-        <div class="ec-identity"><img class="ec-avatar" alt="" width="48" height="48"><div><h1 id="ec-title">Elo</h1><p>Assistente do seu prontuário</p></div></div>
-        <div class="ec-actions"><a class="ec-add-exam" href="#clinical/novo-exame"><span aria-hidden="true">＋</span> Anexar exame</a><button type="button" class="ec-clear" hidden>Limpar conversa</button></div>
-      </header>
-      <div class="ec-thread" role="region" tabindex="0" aria-label="Histórico da conversa">
-        <div class="ec-greeting"><span class="ec-sender">Elo</span><p class="ec-bubble"></p></div>
-        <aside class="ec-attention" aria-label="Pendência do prontuário" hidden></aside>
-        <div class="ec-log" role="log" aria-live="polite" aria-relevant="additions" aria-label="Mensagens"></div>
-      </div>
-      <div class="ec-compose">
-        <details class="ec-ideas"><summary>Sugestões de conversa</summary><div class="ec-suggestions"></div></details>
-        <form class="ec-form">
-          <label class="ec-sr" for="ec-question">Mensagem para o Elo</label>
-          <div class="ec-entry"><input id="ec-question" autocomplete="off" maxlength="600" placeholder="Escreva sua mensagem…" required><button class="ec-send" type="submit" aria-label="Enviar mensagem" title="Enviar mensagem"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m-7 7 7-7 7 7"/></svg></button></div>
-          <small>Para decisões sobre sua saúde, converse com um profissional.</small>
-        </form>
-      </div>
-    </section>`;
+    host.innerHTML=`<div class="home${welcomed?'':' arriving'}">
+      <header class="home-head"><div><p class="home-date"></p><h1></h1><p class="home-summary">Abrindo seu prontuário…</p></div>
+        <a class="primary" href="#clinical/novo-exame">${icon('plus',18)} Anexar exame</a></header>
+      <div class="home-grid"><div class="home-main">
+      <section class="ec-chat" aria-labelledby="ec-title">
+        <svg class="ec-rings" viewBox="0 0 48 48" fill="none" aria-hidden="true"><ellipse cx="24" cy="24" rx="7" ry="15" transform="rotate(-43 24 24)"/><ellipse cx="24" cy="24" rx="7" ry="15" transform="rotate(43 24 24)"/></svg>
+        <header class="ec-bar"><h2 id="ec-title">Pergunte ao Elo</h2><button type="button" class="ec-clear" hidden>Limpar conversa</button></header>
+        <div class="ec-start"><p>O que você quer encontrar?</p><small>Procuro nos seus registros e documentos e mostro de onde veio cada resposta.</small></div>
+        <div class="ec-thread" role="region" tabindex="0" aria-label="Histórico da conversa" hidden>
+          <div class="ec-log" role="log" aria-live="polite" aria-relevant="additions" aria-label="Mensagens"></div>
+        </div>
+        <div class="ec-compose">
+          <div class="ec-suggestions" role="group" aria-label="Sugestões de perguntas"></div>
+          <form class="ec-form">
+            <label class="ec-sr" for="ec-question">Mensagem para o Elo</label>
+            <div class="ec-entry"><input id="ec-question" autocomplete="off" maxlength="600" placeholder="Escreva sua pergunta…" required><button class="ec-send" type="submit" aria-label="Enviar mensagem" title="Enviar mensagem"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5m-7 7 7-7 7 7"/></svg></button></div>
+            <small>Para decisões sobre sua saúde, converse com um profissional.</small>
+          </form>
+        </div>
+      </section>
+      <section class="home-card home-recent loading"></section></div>
+      <div class="home-side"><section class="home-next loading"></section><section class="home-card home-todo loading"></section><section class="home-card home-habits"></section></div>
+      </div></div>`;
+    welcomed=true;
     const panel=host.querySelector('.ec-chat'), log=panel.querySelector('.ec-log'), input=panel.querySelector('input'), hints=panel.querySelector('.ec-suggestions'), form=panel.querySelector('form'), clear=panel.querySelector('.ec-clear');
     const thread=panel.querySelector('.ec-thread');
-    panel.querySelector('.ec-avatar').src=document.querySelector('.brand img')?.src || 'elo.svg';
-    const firstName=window.EloAccount.user?.name?.trim().split(/\s+/)[0];
-    panel.querySelector('.ec-greeting p').textContent=(firstName ? 'Oi, '+firstName+'!' : 'Oi!')+' Posso ajudar você a encontrar um exame ou lembrar o que ficou pendente. Por onde começamos?';
-    visiblePanel=panel;
+    const start=panel.querySelector('.ec-start'), home=host.querySelector('.home');
+    const firstName=window.CareData.getState().profile.name?.trim().split(/\s+/)[0];
+    const hour=new Date().getHours();
+    home.querySelector('h1').textContent=(hour<5||hour>=18?'Boa noite':hour<12?'Bom dia':'Boa tarde')+(firstName?', '+firstName:'');
+    home.querySelector('.home-date').textContent=day(window.CareData.today()).toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
+    showHabits(home.querySelector('.home-habits'));
+    visiblePanel=home;
     const current=()=>version===generation && panel.isConnected;
+    function showConversation(active){
+      thread.hidden=!active;start.hidden=active;
+      panel.classList.toggle('talking',active);
+    }
     const scrollEnd=()=>{thread.scrollTop=thread.scrollHeight;};
     let busy=false, retryComparison=null;
     function questionBubble(question){
@@ -397,6 +532,7 @@
         log.append(pair);
       }
       clear.hidden=!turns.length;
+      showConversation(turns.length>0);
       scrollEnd();
     }
     function lock(value){
@@ -411,7 +547,7 @@
       retryComparison=null;
       lock(true);
       input.value='';
-      panel.querySelector('.ec-ideas').open=false;
+      showConversation(true);
       const previousError=log.querySelector('.ec-error');
       previousError?.remove();
       const pair=questionBubble(q), waiting=el('p','ec-waiting','Consultando o prontuário…');
@@ -444,25 +580,29 @@
       const b=el('button','ec-prompt',prompt);
       b.type='button';b.onclick=()=>send(prompt);hints.append(b);
     }
-    window.EloAccount.api('/records').then(({records})=>{
-      if(!current()) return;
-      // Within each priority the API returns the most recent record first.
-      const reviews=records.filter(r=>r.type==='exam').flatMap(record=>
-        record.attachments.filter(needsPatientReview).map(file=>({record,file})));
-      const review=reviews.find(({file})=>file.review?.identity==='mismatch') || reviews[0];
-      const record=review?.record || records.filter(r=>r.status==='pending').sort((a,b)=>a.date.localeCompare(b.date))[0];
-      if(!record)return;
-      const file=review?.file;
-      const attention=panel.querySelector('.ec-attention');
-      const info=el('div');
-      info.append(el('h2','',file?'Documento para revisar':'Registro pendente'),
-        el('strong','',file?.name || record.title),
-        el('p','',file?examNote(file):'Este evento está marcado como pendente no seu prontuário.'));
-      const link=el('a','ec-link',file?'Revisar documento':'Ver registro');
-      link.href='#clinical/'+encodeURIComponent(record.id)+(file?'/'+encodeURIComponent(file.id):'');
-      attention.append(info,link);
-      attention.hidden=false;
-    }).catch(()=>{ /* The assistant can retry the records request when a question is sent. */ });
+    function loadHome(){
+      const cards=['next','todo','recent'].map(name=>home.querySelector('.home-'+name));
+      window.EloAccount.api('/records').then(({records})=>{
+        if(!current()) return;
+        const data=overview(records);
+        for(const card of cards) card.classList.remove('loading');
+        home.querySelector('.home-summary').textContent=summaryLine(data,records.length);
+        showNext(cards[0],data.next,data.later);
+        showTodo(cards[1],data.todo);
+        showRecent(cards[2],data.recent,records.length);
+      }).catch(error=>{
+        if(!current()) return;
+        home.querySelector('.home-summary').textContent='Não foi possível carregar seus registros.';
+        for(const card of cards) card.classList.remove('loading');
+        const retry=el('button','secondary','Tentar novamente');
+        retry.type='button';retry.onclick=loadHome;
+        cards[0].className='home-next empty';
+        cards[0].replaceChildren(el('h2','','Próximo compromisso'),el('p','',error.message),retry);
+        cards[1].replaceChildren(el('h2','','Esperando por você'),el('p','','Indisponível no momento.'));
+        cards[2].replaceChildren(el('h2','','Últimos registros'),el('p','','Indisponível no momento.'));
+      });
+    }
+    loadHome();
     form.onsubmit=e=>{e.preventDefault();send(input.value);};
     clear.onclick=()=>{turns=[];retryComparison=null;refresh();input.focus();};
     refresh();

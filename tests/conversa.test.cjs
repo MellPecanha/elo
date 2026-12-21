@@ -30,6 +30,7 @@ test('resumo continua na fonte selecionada e reconhece imagem sem texto', () => 
 test('consulta realiza filtros explícitos e não infere pendências', () => {
   assert.deepEqual(answer('Quais são minhas pendências?', records).sources.map(s=>s.id),['r2']);
   assert.deepEqual(answer('Quais medicamentos estão ativos?',records).sources.map(s=>s.id),['r3']);
+  assert.equal(answer('Quais medicamentos estão ativos?',records).message,'“Medicamento A” aparece como ativo no seu prontuário.');
   assert.deepEqual(answer('Quando foi minha última cirurgia?',records).sources.map(s=>s.date),['06/03/2026']);
   assert.equal(answer('Exame de colesterol',records).sources.length,0);
   assert.match(answer('O que consta?',[]).message,/vazio/);
