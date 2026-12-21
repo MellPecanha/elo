@@ -26,3 +26,5 @@
 .ec-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .ec-add-exam{padding:9px 14px;border-radius:9px;border:1px solid #86a48c;color:#f0f7e9;font-weight:600;font-size:13px}
 .ec-add-exam:hover{background:#385940}
+.ec-attention{margin:0 clamp(16px,4vw,42px) 18px;padding:13px 16px;background:#fbf4e5;border-inline-start:3px solid #ab823d;border-radius:5px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.ec-attention div{min-width:0;flex:1 1 200px}.ec-attention h2{font-size:.78rem;font-weight:600;color:#715426;margin:0 0 4px}.ec-attention strong{font-size:.92rem;overflow-wrap:anywhere}.ec-attention p{font-size:.81rem;line-height:1.45;color:#665b43;margin-top:4px}

@@ -227,6 +227,7 @@
       <div class="ec-log" role="log" aria-live="polite" aria-label="Mensagens"></div>
       <form class="ec-form"><label for="ec-question">O que você quer consultar?</label><div class="ec-entry"><input id="ec-question" autocomplete="off" maxlength="600" placeholder="Ex. Quais exames precisam de revisão?" required><button class="primary" type="submit">Enviar</button></div>
       <small>As respostas citam o prontuário e não substituem a avaliação de um profissional de saúde.</small></form>
+      <aside class="ec-attention" aria-label="Pendência do prontuário" hidden></aside>
       <div class="ec-suggestions" aria-label="Perguntas sugeridas"></div></section>`;
     const panel=host.querySelector('.ec-chat'), log=panel.querySelector('.ec-log'), input=panel.querySelector('input'), hints=panel.querySelector('.ec-suggestions'), form=panel.querySelector('form'), clear=panel.querySelector('.ec-clear');
     visiblePanel=panel;
@@ -274,20 +275,29 @@
         waiting.remove();log.append(el('p','ec-error',error.message||'Não foi possível consultar o prontuário. Tente novamente.'));input.value=q;
       }finally{if(current()){lock(false);input.focus();}}
     }
-    let reviewShortcut;
     for(const prompt of prompts){
       const b=el('button','ec-prompt',prompt);
       b.type='button';b.onclick=()=>send(prompt);hints.append(b);
-      if(prompt.includes('revisão')) reviewShortcut=b;
     }
     window.EloAccount.api('/records').then(({records})=>{
       if(!current()) return;
-      const count=records.filter(r=>r.type==='exam').reduce((n,r)=>n+r.attachments.filter(a=>examNote(a)).length,0);
-      if(count){
-        reviewShortcut.textContent=count===1?'Revisar 1 anexo de exame':'Revisar '+count+' anexos de exames';
-        reviewShortcut.classList.add('ec-needs-review');
-      }
-    }).catch(()=>{ /* Suggestions remain available when the initial count is unavailable. */ });
+      // Within each priority the API returns the most recent record first.
+      const reviews=records.filter(r=>r.type==='exam').flatMap(record=>
+        record.attachments.filter(file=>examNote(file)).map(file=>({record,file})));
+      const review=reviews.find(({file})=>file.review?.identity==='mismatch') || reviews[0];
+      const record=review?.record || records.find(r=>r.status==='pending');
+      if(!record)return;
+      const file=review?.file;
+      const attention=panel.querySelector('.ec-attention');
+      const info=el('div');
+      info.append(el('h2','',file?'Documento para revisar':'Registro pendente'),
+        el('strong','',file?.name || record.title),
+        el('p','',file?examNote(file):'Este evento está marcado como pendente no seu prontuário.'));
+      const link=el('a','ec-link',file?'Revisar documento':'Ver registro');
+      link.href='#clinical/'+encodeURIComponent(record.id)+(file?'/'+encodeURIComponent(file.id):'');
+      attention.append(info,link);
+      attention.hidden=false;
+    }).catch(()=>{ /* The assistant can retry the records request when a question is sent. */ });
     form.onsubmit=e=>{e.preventDefault();send(input.value);};
     clear.onclick=()=>{turns=[];refresh();input.focus();};
     refresh();
