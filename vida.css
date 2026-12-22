@@ -1,0 +1,58 @@
+/* Linha da vida. A posição e o ícone identificam o tipo; a cor é uma só. */
+.life{--mark:#3f7a3a}
+.life-filters{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px}.life-filters .cl-chips{margin:0}
+.life-map{position:relative;padding:20px 24px 18px;border:1px solid var(--line);border-radius:20px;background:var(--paper)}
+.life-row{display:grid;grid-template-columns:148px minmax(0,1fr);align-items:center}
+.life-label{display:flex;align-items:center;gap:9px;font-size:14px;color:var(--ink)}.life-label b{font-weight:600}.life-label svg{flex:none;color:#548143}
+.life-track{position:relative;height:40px;margin-inline:12px}
+.life-track i{position:absolute;font-style:normal}
+[data-lane] .life-track::before{content:"";position:absolute;inset:50% 0 auto;height:1px;background:#e6eadf}
+.life-grid{top:0;bottom:0;width:1px;background:#edf0e7}
+.life-now{top:0;bottom:0;width:2px;margin-left:-1px;background:#c2d7a8}
+.life-stages .life-track{height:30px}
+.life-stage{top:0;height:24px;border-radius:7px;background:#eef3e6;color:#4d6052;font-size:12px;font-weight:600;line-height:24px;text-align:center;overflow:hidden;white-space:nowrap}
+.life-axis .life-track{height:40px;border-top:1px solid var(--line)}
+.life-tick{top:7px;translate:-50% 0;color:#4d6052;font-size:12px;font-weight:600;line-height:1.3;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
+.life-tick:first-child{translate:-8px 0;text-align:left}.life-tick small{display:block;font-weight:400;color:var(--muted)}
+.life-track .life-today{top:5px;translate:-50% 0;padding:2px 9px;border-radius:10px;background:#183d2f;color:#f1f6e6;font-size:12px;font-weight:600;box-shadow:0 0 0 3px var(--paper)}
+.life-mark{position:absolute;top:50%;display:grid;place-items:center;width:30px;height:36px;padding:0;border:0;background:none;translate:-50% -50%;cursor:pointer}
+.life-dot{display:grid;place-items:center;box-sizing:border-box;width:14px;height:14px;border-radius:50%;background:var(--mark);box-shadow:0 0 0 2px var(--paper);transition:scale .15s}
+.life-track .life-mark .life-dot{position:static}
+.life-dot.open{border:2.5px solid var(--mark);background:var(--paper)}
+.life-dot.many{width:24px;height:24px;color:#fff;font-size:12px;font-weight:650}.life-dot.many.open{color:#214b36}
+.life-mark:hover .life-dot{scale:1.18}
+.life-track .life-bar{top:50%;height:6px;translate:0 -50%;border-radius:4px;background:#a9c98f}
+.life-key{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:10px;color:var(--muted);font-size:13px}.life-key span{display:inline-flex;align-items:center;gap:8px}
+.life-key .life-dot{width:12px;height:12px}.life-key .life-bar{display:block;width:24px;height:6px;border-radius:4px;background:#a9c98f}
+.life-tip{position:absolute;z-index:5;display:grid;gap:7px;width:max-content;max-width:min(300px,calc(100% - 16px));padding:11px 14px;border-radius:12px;background:#183d2f;color:#f1f6e6;font-size:14px;line-height:1.35;pointer-events:none}
+.life-tip[hidden]{display:none}.life-tip strong,.life-tip span{display:block}.life-tip span{color:#c9d8c0;font-size:13px}
+
+.life-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin:34px 0 18px}.life-head h2{font-size:26px;letter-spacing:-.03em}
+.life-story,.life-story ol{margin:0;padding:0;list-style:none}
+.life-story{--rail:21px;position:relative;max-width:860px}
+.life-story::before{content:"";position:absolute;top:22px;bottom:22px;left:var(--rail);width:2px;background:#cfdcc0}
+.life-node,.life-event{position:relative;display:flex;align-items:flex-start;gap:18px}
+.life-node{padding-block:6px}.life-node>div{padding-top:1px}.life-node h3{font-size:18px}.life-node p{color:var(--muted);font-size:15px}
+.life-point{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:50%;background:#c7eaa6;color:#183d2f;box-shadow:0 0 0 5px var(--bg)}
+.life-node.now .life-point{background:#183d2f;color:#c2ee91}
+.life-when{position:relative;display:flex;align-items:baseline;gap:10px;margin:22px 0 10px;padding-left:62px}
+.life-when::before{content:"";position:absolute;left:calc(var(--rail) - 5px);top:50%;width:12px;height:12px;margin-top:-6px;border-radius:50%;background:#8fae6d;box-shadow:0 0 0 5px var(--bg)}
+.life-when h3{font-size:24px;letter-spacing:-.03em}.life-when span{color:var(--muted);font-size:15px}
+.life-event{padding-block:5px}.life-event .home-icon{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:14px;background:#e2ecd8;color:#2d5b3d;margin-top:8px;box-shadow:0 0 0 5px var(--bg)}
+.life-event.open .home-icon{background:var(--paper);outline:2px dashed #8fae6d;outline-offset:-2px}
+.life-card{display:grid;font:inherit;color:inherit;text-align:left;cursor:pointer;gap:3px;flex:1;min-width:0;padding:14px 18px;border:1px solid var(--line);border-radius:16px;background:var(--paper);transition:border-color .2s,box-shadow .2s}
+.life-card:hover{border-color:#8fa58e}.life-event.found .life-card{border-color:var(--mark);box-shadow:0 0 0 3px #c7eaa6}
+.life-event time{color:var(--muted);font-size:13px;font-weight:600}.life-event strong{font-size:17px;letter-spacing:-.01em;overflow-wrap:anywhere}.life-event small{color:#4d6052;font-size:14px}
+.life-note{display:-webkit-box;margin-top:4px;overflow:hidden;color:var(--muted);font-size:14px;line-height:1.45;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.life-gap{position:relative;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 16px;margin:16px 0 16px 62px;padding:14px 18px;border:1.5px dashed #c3cfb8;border-radius:16px}
+.life-gap::before{content:"";position:absolute;left:calc(var(--rail) - 64px);top:0;bottom:0;width:3px;background:repeating-linear-gradient(var(--bg) 0 6px,transparent 6px 12px)}
+.life-gap strong,.life-gap span{display:block}.life-gap strong{font-size:15px}.life-gap span{color:var(--muted);font-size:14px}
+.life-gap a{color:var(--pine);font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:4px}
+@media(max-width:670px){.life-map{padding:16px 12px}.life-row{grid-template-columns:26px minmax(0,1fr)}.life-label b{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.life-node,.life-event{gap:12px}.life-when{padding-left:56px}.life-gap{margin-left:56px}.life-gap::before{left:calc(var(--rail) - 58px)}.life-filters .cl-situation,.life-filters .ct{width:100%}}
+@media(prefers-reduced-motion:no-preference){
+  .life-mark .life-dot{animation:life-pop .4s cubic-bezier(.3,1.5,.5,1) backwards}.life-track .life-bar{transform-origin:left;animation:life-grow .6s ease-out backwards}
+  .life-story>li{animation:life-in .4s cubic-bezier(.2,.75,.25,1) backwards}.life-story>li:nth-child(2){animation-delay:.06s}.life-story>li:nth-child(3){animation-delay:.12s}.life-story>li:nth-child(n+4){animation-delay:.18s}
+  @keyframes life-pop{from{opacity:0;transform:scale(.3)}}@keyframes life-grow{from{transform:scaleX(0)}}@keyframes life-in{from{opacity:0;transform:translateY(12px)}}
+}
+/* Na impressão do link, os registros e os hábitos já trazem tudo. */
+@media print{.shared-reader .life.clinic{display:none!important}}
