@@ -137,6 +137,8 @@ summary::-webkit-details-marker { display: none; }
 .closing .wrap { padding-block: clamp(56px, 7vw, 104px); }
 .closing h2 { max-width: 18ch; font-size: clamp(36px, 4.6vw, 64px); }
 .closing p { margin: 18px 0 28px; color: #d3dfcd; max-width: 48ch; }
+.closing .closing-demo { margin: 16px 0 0; font-weight: 600; }
+.closing-demo a { text-decoration: underline; text-underline-offset: 5px; }
 .footer-inner { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding-block: 23px; }
 .footer-inner .wordmark { font-size: 28px; }
 @media (max-width: 960px) {

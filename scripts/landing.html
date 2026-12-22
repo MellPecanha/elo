@@ -10,7 +10,9 @@
   <link rel="stylesheet" href="landing.css">
   <link rel="stylesheet" href="avatar.css">
   <link rel="stylesheet" href="gemeo.css">
+  <link rel="stylesheet" href="controles.css">
   <script defer src="landing.js"></script>
+  <script defer src="controles.js"></script>
   <script defer src="avatar.js"></script>
   <script defer src="gemeo.js"></script>
 </head>
@@ -71,15 +73,16 @@
     <section id="duvidas" class="faq wrap split" aria-labelledby="titulo-duvidas">
       <h2 id="titulo-duvidas">Dúvidas frequentes</h2>
       <div class="faq-list">
-        <details><summary>Preciso usar meu CPF para experimentar?</summary><p>Não. Escolha “Experimentar com dados fictícios” e depois “Entrar”. A conta de teste já vem com exames, hábitos e pendências de exemplo.</p></details>
-        <details><summary>Quais registros posso guardar?</summary><p>Exames, cirurgias, medicamentos, consultas, alergias e anotações. Cada registro aceita até três anexos em PDF, PNG, JPEG ou TXT, de até 4 MiB cada.</p></details>
-        <details><summary>Onde ficam os meus dados?</summary><p>No computador em que o Elo está instalado. Cada conta é protegida por senha, mas o banco de dados e os anexos ainda não são criptografados em disco. Esta versão é uma demonstração, então prefira dados fictícios.</p></details>
-        <details><summary>O link compartilhado abre em outros aparelhos?</summary><p>Na instalação padrão, o link abre somente no computador que executa o Elo. Para abrir em outros aparelhos, é preciso configurar um domínio HTTPS próprio.</p></details>
+        <details><summary>Posso conhecer o Elo antes de criar a conta?</summary><p>Sim. O perfil de teste já vem com exames, hábitos e pendências fictícios e não pede o seu CPF. Ele fica separado da sua conta.</p></details>
+        <details><summary>O que preciso para criar a conta?</summary><p>Nome completo, CPF e uma senha. Em seguida, você informa a data de nascimento, o sexo biológico e suas metas diárias, que dão forma ao gêmeo digital.</p></details>
+        <details><summary>Quais registros posso guardar?</summary><p>Exames, cirurgias, medicamentos, consultas, vacinas, alergias e anotações. Cada registro aceita até três anexos em PDF, PNG, JPEG ou TXT, de até 4 MiB cada.</p></details>
+        <details><summary>Onde ficam os meus dados?</summary><p>No servidor em que o Elo está instalado. Cada conta é protegida por senha e só mostra os próprios registros. O banco de dados e os anexos ainda não são criptografados em disco.</p></details>
+        <details><summary>O link compartilhado abre em outros aparelhos?</summary><p>Sim, quando o Elo está publicado em um endereço na internet. Em uma instalação local, o link abre somente no computador que executa o Elo.</p></details>
         <details><summary>O Elo interpreta resultados de exames?</summary><p>Não. O Elo encontra o que está registrado, mostra a fonte e compara valores de laudos compatíveis. O diagnóstico e a interpretação cabem ao profissional de saúde que acompanha você.</p></details>
       </div>
     </section>
     <section class="closing" aria-labelledby="titulo-final">
-      <div class="wrap"><h2 id="titulo-final">Conheça o Elo por dentro</h2><p>Abra um prontuário de exemplo, com oito registros e quatro semanas de hábitos fictícios, e faça suas perguntas.</p><a class="button" href="/app?demo=1">Experimentar com dados fictícios</a></div>
+      <div class="wrap"><h2 id="titulo-final">Comece o seu histórico</h2><p>Crie sua conta, configure o gêmeo digital e guarde o primeiro exame.</p><a class="button" href="/app?criar">Criar minha conta</a><p class="closing-demo"><a href="/app?demo=1">Conhecer com um perfil de teste</a></p></div>
     </section>
   </main>
   <footer><div class="wrap footer-inner"><a class="wordmark" href="#inicio" aria-label="Elo, voltar ao início"><img src="elo.svg" alt="" width="28" height="28">elo</a><a class="text-link" href="/app">Acessar meu prontuário</a></div></footer>
