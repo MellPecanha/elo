@@ -27,18 +27,31 @@ const second={cpf:'11144477735',name:'Outro paciente',password:'exemplo senha B'
 const record={type:'exam',date:'2026-12-20',title:'Exame de exemplo',status:'pending',notes:'Aguardando retirada.'};
 const text='Retirada marcada para sexta.';
 const file={name:'comprovante.txt',mime:'text/plain',base64:Buffer.from(text).toString('base64'),text:'Outra informação'};
-test('preparar login de teste cria credenciais e aguarda o botão Entrar para iniciar sessão', async t=>{
-  const api=createApi({dbPath:':memory:'});
-  t.after(()=>api.close());
-  const prepared=await request(api,'POST','/api/register',{...first,session:false});
-  assert.equal(prepared.status,201);
-  assert.deepEqual(prepared.json,{ok:true});
-  assert.equal(prepared.headers['set-cookie'],undefined);
-  assert.equal((await request(api,'GET','/api/session')).status,401);
-  assert.equal((await request(api,'POST','/api/register',{...first,password:'outra senha longa',session:false})).status,409);
-  const login=await request(api,'POST','/api/login',first);
-  assert.equal(login.status,200);
-  assert.equal((await request(api,'GET','/api/session',undefined,login.session)).json.user.name,first.name);
+const demo=require('../php/privado/demo/prontuario.json');
+
+test('data de nascimento e sexo biológico ficam na conta e são validados', async t=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'elo-perfil-'));
+  const dbPath=path.join(dir,'elo.db');
+  let api=createApi({dbPath});
+  t.after(()=>{api.close();fs.rmSync(dir,{recursive:true,force:true});});
+  const created=await request(api,'POST','/api/register',{...first,demoData:true});
+  assert.deepEqual(created.json,{user:{id:created.session.uid,name:first.name,birthDate:null,sex:null},habits:null,revision:0});
+  assert.deepEqual((await request(api,'GET','/api/records',undefined,created.session)).json.records,[]);
+  const save=(data,session=created.session)=>request(api,'PUT','/api/profile',data,session);
+  const {dayOffset}=require('../data.js');
+  for(const data of [{birthDate:'1990-02-30',sex:'female'},{birthDate:dayOffset(1),sex:'female'},{birthDate:'1700-01-01',sex:'female'},{birthDate:'1990-02-20'},{birthDate:'1990-02-20',sex:'outro'},{sex:'male'}])
+    assert.equal((await save(data)).status,400,JSON.stringify(data));
+  assert.equal((await save({birthDate:'1990-02-20',sex:'female'},null)).status,401);
+  assert.equal((await save({birthDate:'1990-02-20',sex:'female'})).json.user.sex,'female');
+  assert.equal((await save({birthDate:dayOffset(0),sex:'male'})).status,200);
+  api.close();api=createApi({dbPath});
+  assert.deepEqual((await request(api,'GET','/api/session',undefined,created.session)).json.user,{id:created.session.uid,name:first.name,birthDate:dayOffset(0),sex:'male'});
+  api.close();
+  // Base criada antes destes campos.
+  const db=new (require('node:sqlite').DatabaseSync)(dbPath);
+  db.exec('ALTER TABLE accounts DROP COLUMN birth_date;ALTER TABLE accounts DROP COLUMN sex');db.close();
+  api=createApi({dbPath});
+  assert.equal((await request(api,'GET','/api/session',undefined,created.session)).json.user.birthDate,null);
 });
 test('conta, sessão e hábitos permanecem após reabrir a base', async t=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),'elo-api-'));
@@ -120,14 +133,28 @@ test('edições concorrentes preservam a versão mais recente',async t=>{
   assert.equal((await request(api,'GET','/api/records',undefined,a)).json.records[0].title,'Nova versão');
 });
 
+test('preparar login de teste cria credenciais e aguarda o botão Entrar para iniciar sessão', async t=>{
+  const api=createApi({dbPath:':memory:'});
+  t.after(()=>api.close());
+  const prepared=await request(api,'POST','/api/register',{...first,session:false});
+  assert.equal(prepared.status,201);
+  assert.deepEqual(prepared.json,{ok:true});
+  assert.equal(prepared.headers['set-cookie'],undefined);
+  assert.equal((await request(api,'GET','/api/session')).status,401);
+  assert.equal((await request(api,'POST','/api/register',{...first,password:'outra senha longa',session:false})).status,409);
+  const login=await request(api,'POST','/api/login',first);
+  assert.equal(login.status,200);
+  assert.equal((await request(api,'GET','/api/session',undefined,login.session)).json.user.name,first.name);
+});
 test('conta preparada pelo botão abre com exemplos pesquisáveis; cadastro pessoal começa vazio', async t=>{
   const api=createApi({dbPath:':memory:'});
   t.after(()=>api.close());
   assert.equal((await request(api,'POST','/api/register',{...first,session:false,demoData:true})).status,201);
   const login=await request(api,'POST','/api/login',first);
   assert.equal(login.json.habits.records.length,28);
+  assert.deepEqual([login.json.user.birthDate,login.json.user.sex],['1988-05-10','female']);
   const {records}=(await request(api,'GET','/api/records',undefined,login.session)).json;
-  assert.equal(records.length,8);
+  assert.equal(records.length,demo.records.length);
   assert.equal(records.filter(r=>r.status==='pending').length,2);
   const {answer}=require('../conversa.js');
   const found=answer('Resuma comprovante-coleta.pdf',records).sources[0];
@@ -154,7 +181,7 @@ test('popular conta existente preserva o dia já registrado e os anexos; repetir
   await request(api,'PUT','/api/habits',{habits,revision:0},session);
   const original=(await request(api,'POST','/api/records',{...record,attachments:[file]},session)).json.record;
   const {seedDemoAccount}=require('../demo-seed.cjs');
-  assert.deepEqual(seedDemoAccount(db,session.uid),{habits:27,records:8,files:4,pending:2});
+  assert.deepEqual(seedDemoAccount(db,session.uid),{habits:27,records:demo.records.length,files:8,pending:2});
   const current=(await request(api,'GET','/api/session',undefined,session)).json.habits;
   assert.deepEqual(current.profile,habits.profile);
   assert.deepEqual(current.records.find(r=>r.date===today),entry);
@@ -163,7 +190,7 @@ test('popular conta existente preserva o dia já registrado e os anexos; repetir
   const sample=list.find(r=>r.id!==original.id);
   await request(api,'DELETE','/api/records/'+sample.id,undefined,session);
   assert.deepEqual(seedDemoAccount(db,session.uid),{habits:0,records:0,files:0,pending:0});
-  assert.equal((await request(api,'GET','/api/records',undefined,session)).json.records.length,8);
+  assert.equal((await request(api,'GET','/api/records',undefined,session)).json.records.length,demo.records.length);
 });
 
 test('prévia e salvamento conferem o titular cadastral e o conteúdo real',async t=>{
@@ -271,7 +298,9 @@ test('o link temporário mostra apenas a seleção e encerra o acesso aos dados 
   assert.equal((await request(api,'PUT','/api/habits',{habits,revision:0},owner)).status,200);
   const make=(data,who=owner)=>request(api,'POST','/api/shares',data,who);
   const entry={id:chosen.id,revision:chosen.revision,files:[chosen.attachments[0].id]};
-  const body={records:[entry],dates:[today],includeNotes:false,hours:1};
+  const body={records:[entry],dates:[today],includeNotes:false,hours:1,label:' Dra. Ana '};
+  assert.equal((await make({...body,label:'x'.repeat(61)})).status,400);
+  for(const opens of [0,101,1.5,'3']) assert.equal((await make({...body,opens})).status,400);
   assert.equal((await make({...body,hours:0})).status,400);
   assert.equal((await make({...body,records:[],dates:[]})).status,400);
   assert.equal((await make({...body,records:[{...entry,id:foreign.id}]})).status,409);
@@ -281,27 +310,69 @@ test('o link temporário mostra apenas a seleção e encerra o acesso aos dados 
   assert.equal(new URL(link.url).origin,'https://consulta.example');
   const token=new URL(link.url).hash.slice(1);
   const read=(token,extra={})=>request(api,'POST','/api/shared',{token,...extra},null,{origin:'https://consulta.example',host:'consulta.example'});
-  const view=(await read(token)).json;
-  assert.deepEqual(view,{expires:link.expires,clinical:[{title:chosen.title,date:chosen.date,type:'note',status:chosen.status,
+  const visitor={name:' Ana Lima ',reason:'Consulta ou atendimento'};
+  const open=async token=>(await read(token,{visitor})).json.access;
+  // Mesmo com o link válido, nada sai sem nome e motivo.
+  for(const extra of [{},{access:'x'},{access:null},{file:chosen.attachments[0].id}]) assert.equal((await read(token,extra)).status,403);
+  for(const wrong of [null,{},{name:'Ana Lima'},{name:'  ',reason:visitor.reason},{name:'Ana Lima',reason:'x'.repeat(201)}])
+    assert.equal((await read(token,{visitor:wrong})).status,400);
+  assert.equal((await read('x'.repeat(43),{visitor})).status,404);
+  const access=await open(token);
+  const view=(await read(token,{access})).json;
+  assert.ok(view.created<=Date.now());
+  assert.deepEqual((await request(api,'GET','/api/shares',undefined,owner)).json.active,
+    [{id:link.id,expires:link.expires,label:'Dra. Ana',created:view.created,records:1,files:1,notes:false,days:1,visits:1,opens:null}]);
+  // Quem consulta vê o nome do paciente, nunca a identificação do link.
+  assert.deepEqual(view,{expires:link.expires,name:first.name,birthDate:null,created:view.created,clinical:[{title:chosen.title,date:chosen.date,type:'note',status:chosen.status,
     files:[{id:chosen.attachments[0].id,name:file.name}]}],habits:[day]});
-  assert.equal((await read(token,{file:chosen.attachments[0].id})).content.toString(),text);
-  assert.equal((await read(token,{file:chosen.attachments[1].id})).status,404);
+  assert.equal((await read(token,{access,file:chosen.attachments[0].id})).content.toString(),text);
+  assert.equal((await read(token,{access,file:chosen.attachments[1].id})).status,404);
   assert.equal((await request(api,'DELETE','/api/shares/'+link.id,undefined,other)).status,404);
   assert.equal((await request(api,'DELETE','/api/shares/'+link.id,undefined,owner)).status,200);
-  assert.equal((await read(token)).status,404);
+  assert.equal((await read(token,{access})).status,404);
+  // O registro de quem abriu continua depois do encerramento, só para o próprio paciente.
+  const seen=async who=>(await request(api,'GET','/api/shares',undefined,who)).json.accesses.map(({created,...item})=>item);
+  assert.deepEqual(await seen(owner),[{name:'Ana Lima',reason:visitor.reason,label:'Dra. Ana'}]);
+  assert.deepEqual(await seen(other),[]);
   assert.equal((await read(token,{file:chosen.attachments[0].id})).status,404);
   const later=(await make({...body,includeNotes:true})).json;
   const laterToken=new URL(later.url).hash.slice(1);
-  assert.equal((await read(laterToken)).json.clinical[0].notes,record.notes);
+  assert.equal((await read(laterToken,{access})).status,403);
+  assert.equal((await read(laterToken,{access:await open(laterToken)})).json.clinical[0].notes,record.notes);
   t.mock.method(Date,'now',()=>later.expires);
   assert.equal((await read(laterToken)).status,404);
   assert.equal((await read(laterToken,{file:chosen.attachments[0].id})).status,404);
 });
 
+test('o limite de aberturas bloqueia novas visitas, e a prévia do paciente não conta',async t=>{
+  const api=createApi({dbPath:':memory:'});t.after(()=>api.close());
+  const {session}=await request(api,'POST','/api/register',first);
+  await request(api,'POST','/api/records',{...record,type:'note'},session);
+  const link=(await request(api,'POST','/api/shares',{scope:'all',hours:24,opens:2},session)).json;
+  const token=link.url.split('#')[1], visitor={name:'Ana Lima',reason:'Segunda opinião'};
+  const read=extra=>request(api,'POST','/api/shared',{token,...extra});
+  assert.equal((await read({access:link.preview})).status,200);
+  const first_=(await read({visitor})).json.access;
+  assert.equal((await read({visitor})).status,201);
+  assert.equal((await read({visitor})).status,410);
+  assert.equal((await read({})).status,410);
+  // Quem já abriu continua lendo na mesma visita.
+  assert.equal((await read({access:first_})).status,200);
+  assert.equal((await read({access:link.preview})).status,200);
+  const [active]=(await request(api,'GET','/api/shares',undefined,session)).json.active;
+  assert.deepEqual([active.visits,active.opens],[2,2]);
+  const later=Date.now()+13*3600000;t.mock.method(Date,'now',()=>later);
+  assert.equal((await read({access:link.preview})).status,410);
+});
+
 test('compartilhar tudo sem expiração conserva uma cópia do histórico atual até o encerramento',async t=>{
   const api=createApi({dbPath:':memory:'});t.after(()=>api.close());
-  await request(api,'POST','/api/register',{...first,session:false,demoData:true});
-  const {session,json:{habits}}=await request(api,'POST','/api/login',first);
+  const {session}=await request(api,'POST','/api/register',first);
+  const day={steps:10,sleep:7,water:2,mood:4,pulse:null};
+  const habits={records:[{date:'2026-12-01',...day},{date:'2026-12-02',...day}],reminders:[],completed:{},profile:{name:'Paciente',demo:false,goalSteps:5000,goalSleep:8,goalWater:2}};
+  await request(api,'PUT','/api/habits',{habits,revision:0},session);
+  await request(api,'POST','/api/records',{...record,attachments:[file]},session);
+  await request(api,'POST','/api/records',{...record,type:'note',title:'Nota'},session);
   const other=(await request(api,'POST','/api/register',second)).session;
   const create=(owner,body)=>request(api,'POST','/api/shares',body,owner);
   assert.equal((await create(other,{scope:'all',hours:null})).status,400);
@@ -316,16 +387,36 @@ test('compartilhar tudo sem expiração conserva uma cópia do histórico atual 
   await request(api,'POST','/api/records',{...record,title:'Registro posterior'},session);
   const linkTime=Date.now();
   const clock=t.mock.method(Date,'now',()=>linkTime+365*86400000);
-  const view=(await read()).json;
+  const {access}=(await read({visitor:{name:'Ana Lima',reason:'Segunda opinião'}})).json;
+  const view=(await read({access})).json;
   assert.equal(view.expires,null);
   const expected=records.map(({title,date,type,status,notes,attachments})=>({title,date,type,status,notes,files:attachments.map(({id,name})=>({id,name}))}));
   assert.deepEqual(view.clinical,expected);
   assert.deepEqual(view.habits,[...habits.records].sort((a,b)=>b.date.localeCompare(a.date)));
   const fid=records.flatMap(r=>r.attachments)[0].id;
-  assert.equal((await read({file:fid})).status,200);
+  assert.equal((await read({access,file:fid})).status,200);
+  clock.mock.mockImplementation(()=>linkTime+366*86400000);
+  assert.equal((await read({access})).status,403);
   clock.mock.restore();
-  assert.deepEqual((await request(api,'GET','/api/shares',undefined,session)).json.active,[{id:link.id,expires:null}]);
+  assert.deepEqual((await request(api,'GET','/api/shares',undefined,session)).json.active,
+    [{id:link.id,expires:null,label:'',created:view.created,records:2,files:1,notes:true,days:2,visits:1,opens:null}]);
   assert.equal((await request(api,'DELETE','/api/shares/'+link.id,undefined,session)).status,200);
   assert.equal((await read()).status,404);
   assert.equal((await read({file:fid})).status,404);
+});
+
+test('vacinas e fatos com data aproximada são guardados e seguem no link com o nascimento',async t=>{
+  const api=createApi({dbPath:':memory:'});t.after(()=>api.close());
+  const {session}=await request(api,'POST','/api/register',first);
+  await request(api,'PUT','/api/profile',{birthDate:'1988-05-10',sex:'female'},session);
+  const vaccine={type:'vaccine',title:'Febre amarela',date:'1995-08-20',approximate:true,status:'finished',notes:'Relato da mãe.',attachments:[]};
+  const saved=(await request(api,'POST','/api/records',vaccine,session)).json.record;
+  assert.deepEqual([saved.type,saved.date,saved.approximate],['vaccine','1995-01-01',true]);
+  for(const wrong of [{approximate:'sim'},{date:'2999-01-01'}]) assert.equal((await request(api,'POST','/api/records',{...vaccine,...wrong},session)).status,400);
+  const {url}=(await request(api,'POST','/api/shares',{scope:'all',hours:1},session)).json, token=url.split('#')[1];
+  const {access}=(await request(api,'POST','/api/shared',{token,visitor:{name:'Ana Lima',reason:'Segunda opinião'}})).json;
+  const view=(await request(api,'POST','/api/shared',{token,access})).json;
+  assert.deepEqual([view.birthDate,view.clinical[0].approximate],['1988-05-10',true]);
+  const exact=(await request(api,'PUT','/api/records/'+saved.id,{...vaccine,approximate:false,revision:saved.revision},session)).json.record;
+  assert.deepEqual([exact.date,exact.approximate],['1995-08-20',false]);
 });

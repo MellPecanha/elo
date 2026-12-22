@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {answer} = require('../conversa.js');
 const {dayOffset} = require('../data.js');
+const demo = require('../php/privado/demo/prontuario.json');
 const base = process.env.ELO_PHP_URL && new URL(process.env.ELO_PHP_URL);
 const origin = process.env.ELO_PHP_ORIGIN || base?.origin;
 const online = {skip:!base && 'defina ELO_PHP_URL'};
@@ -66,7 +67,7 @@ function pdf(pages) {
 }
 
 test('páginas, recursos e arquivos bloqueados', online, async () => {
-  for (const [url, needle] of [['/', 'Seus exames'], ['/app', 'record-dialog'], ['/app?demo=1', 'record-dialog'], ['/compartilhado', 'Histórico compartilhado']]) {
+  for (const [url, needle] of [['/', 'Seus exames'], ['/app', 'record-dialog'], ['/app?criar', 'record-dialog'], ['/app?demo=1', 'record-dialog'], ['/compartilhado', 'Histórico compartilhado']]) {
     const page = await request('GET', url);
     assert.equal(page.status, 200, url);
     assert.ok(page.content.toString().includes(needle), url);
@@ -88,7 +89,9 @@ test('conta, sessão, cookie e hábitos', online, async () => {
   assert.equal((await request('POST', '/api/register', {cpf:'123', name, password})).status, 400);
   assert.equal((await request('POST', '/api/login', '{')).status, 400);
   const cpf = newCpf();
-  assert.deepEqual((await request('POST', '/api/register', {cpf, name, password, session:false})).json, {ok:true});
+  const created = await request('POST', '/api/register', {cpf, name, password, demoData:true});
+  assert.deepEqual(created.json, {user:{id:created.session.uid, name, birthDate:null, sex:null}, habits:null, revision:0});
+  assert.deepEqual((await request('GET', '/api/records', undefined, created.session)).json.records, []);
   assert.equal((await request('POST', '/api/register', {cpf, name, password})).status, 409);
   assert.equal((await request('POST', '/api/login', {cpf, password:password + 'x'})).status, 401);
   assert.equal((await request('POST', '/api/login', {cpf:newCpf(), password})).status, 401);
@@ -204,31 +207,74 @@ test('três anexos de 4 MiB são aceitos e voltam idênticos; acima disso há er
   assert.equal((await request('POST', '/api/exam-review', {...photo, base64:Buffer.concat([bytes, Buffer.alloc(3)]).toString('base64')}, a)).status, 400);
 });
 
-test('conta de teste e compartilhamento do histórico inteiro', online, async () => {
+test('data de nascimento e sexo biológico são validados e persistem', online, async () => {
+  const a = await account();
+  const save = data => request('PUT', '/api/profile', data, a);
+  for (const data of [{birthDate:'1990-02-30', sex:'female'}, {birthDate:dayOffset(2), sex:'female'}, {birthDate:'1700-01-01', sex:'female'}, {birthDate:'1990-02-20'}, {birthDate:'1990-02-20', sex:'outro'}, {sex:'male'}])
+    assert.equal((await save(data)).status, 400, JSON.stringify(data));
+  assert.equal((await request('PUT', '/api/profile', {birthDate:'1990-02-20', sex:'female'})).status, 401);
+  const user = {id:a.uid, name, birthDate:'1990-02-20', sex:'female'};
+  assert.deepEqual((await save({birthDate:'1990-02-20', sex:'female'})).json, {user});
+  assert.deepEqual((await request('GET', '/api/session', undefined, a)).json.user, user);
+});
+
+test('perfil de teste vem completo sem abrir sessão', online, async () => {
   const cpf = newCpf();
-  assert.equal((await request('POST', '/api/register', {cpf, name:'Lia Nunes Prado', password, session:false, demoData:true})).status, 201);
-  const {session:s, json:{habits}} = await request('POST', '/api/login', {cpf, password});
-  assert.equal(habits.records.length, 28);
+  const created = await request('POST', '/api/register', {cpf, name:'Lia Nunes Prado', password, session:false, demoData:true});
+  assert.deepEqual([created.status, created.json, created.session], [201, {ok:true}, undefined]);
+  const {session:s, json:{habits, user}} = await request('POST', '/api/login', {cpf, password});
+  assert.deepEqual([user.birthDate, user.sex, habits.records.length], ['1988-05-10', 'female', 28]);
   const {records} = (await request('GET', '/api/records', undefined, s)).json;
-  assert.equal(records.length, 8);
-  assert.equal(records.filter(r => r.status === 'pending').length, 2);
+  assert.deepEqual([records.length, records.filter(r => r.status === 'pending').length], [demo.records.length, 2]);
   assert.match(answer('Resuma hemograma-exemplo.txt', records).sources[0].quote, /13,8 g\/dL/);
+});
+
+test('compartilhamento do histórico inteiro', online, async () => {
+  const s = await account();
+  const day = {steps:10, sleep:7, water:2, mood:4, pulse:null};
+  const habits = {records:[{date:'2026-12-01', ...day}, {date:'2026-12-02', ...day}], reminders:[], completed:{}, profile:{name:'Paciente', demo:false, goalSteps:5000, goalSleep:8, goalWater:2}};
+  await request('PUT', '/api/habits', {habits, revision:0}, s);
+  await request('PUT', '/api/profile', {birthDate:'1990-02-20', sex:'female'}, s);
+  await request('POST', '/api/records', {...record, attachments:[good]}, s);
+  await request('POST', '/api/records', {...record, type:'note', title:'Nota'}, s);
+  const {records} = (await request('GET', '/api/records', undefined, s)).json;
+  assert.deepEqual(records.map(r => r.title), ['Nota', record.title]);
   assert.equal((await request('POST', '/api/shares', {scope:'all'}, s)).status, 400);
   const link = (await request('POST', '/api/shares', {scope:'all', hours:null}, s)).json;
   assert.equal(link.expires, null);
-  const token = link.url.split('#')[1];
-  const view = (await request('POST', '/api/shared', {token})).json;
+  const shared = {token:link.url.split('#')[1]};
+  shared.access = (await request('POST', '/api/shared', {...shared, visitor:{name:'Ana Lima', reason:'Segunda opinião'}})).json.access;
+  const view = (await request('POST', '/api/shared', shared)).json;
+  assert.deepEqual(Object.keys(view).sort(), ['birthDate', 'clinical', 'created', 'expires', 'habits', 'name']);
   assert.deepEqual(view.clinical, records.map(({title, date, type, status, notes, attachments}) =>
     ({title, date, type, status, notes, files:attachments.map(({id, name}) => ({id, name}))})));
   assert.deepEqual(view.habits, [...habits.records].reverse());
-  assert.deepEqual((await request('GET', '/api/shares', undefined, s)).json.active, [{id:link.id, expires:null}]);
+  assert.deepEqual((await request('GET', '/api/shares', undefined, s)).json.active, [{id:link.id, expires:null, label:'', created:view.created, records:2, files:1, notes:true, days:2, visits:1, opens:null}]);
+});
+
+test('limite de aberturas vale mesmo com visitas simultâneas, e a prévia não conta', online, async () => {
+  const s = await account();
+  await request('POST', '/api/records', {...record, type:'note'}, s);
+  for (const opens of [0, 101, 1.5, '3']) assert.equal((await request('POST', '/api/shares', {scope:'all', hours:24, opens}, s)).status, 400);
+  const link = (await request('POST', '/api/shares', {scope:'all', hours:24, opens:2}, s)).json;
+  const read = extra => request('POST', '/api/shared', {token:link.url.split('#')[1], ...extra});
+  const preview = await read({access:link.preview});
+  assert.equal(preview.status, 200);
+  assert.deepEqual(Object.keys(preview.json).sort(), ['birthDate', 'clinical', 'created', 'expires', 'habits', 'name']);
+  const visits = await Promise.all(Array.from({length:6}, () => read({visitor:{name:'Ana Lima', reason:'Segunda opinião'}})));
+  assert.deepEqual(visits.map(v => v.status).sort(), [201, 201, 410, 410, 410, 410]);
+  assert.equal((await read({})).status, 410);
+  assert.equal((await read({access:visits.find(v => v.status === 201).json.access})).status, 200);
+  const [active] = (await request('GET', '/api/shares', undefined, s)).json.active;
+  assert.deepEqual([active.visits, active.opens], [2, 2]);
 });
 
 test('link compartilhado mostra só a seleção e pode ser encerrado', online, async () => {
   const [a, b] = await Promise.all([account(), account('Outro paciente')]);
   const chosen = (await request('POST', '/api/records', {...record, type:'note', attachments:[plain, {...plain, name:'secreto.txt'}]}, a)).json.record;
   const [shown, hidden] = chosen.attachments;
-  const body = {records:[{id:chosen.id, revision:chosen.revision, files:[shown.id]}], dates:[], includeNotes:false, hours:1};
+  const body = {records:[{id:chosen.id, revision:chosen.revision, files:[shown.id]}], dates:[], includeNotes:false, hours:1, label:' Dra. Ana '};
+  assert.equal((await request('POST', '/api/shares', {...body, label:'x'.repeat(61)}, a)).status, 400);
   assert.equal((await request('POST', '/api/shares', {...body, hours:0}, a)).status, 400);
   assert.equal((await request('POST', '/api/shares', body, b)).status, 409);
   const made = await request('POST', '/api/shares', body, a);
@@ -236,11 +282,36 @@ test('link compartilhado mostra só a seleção e pode ser encerrado', online, a
   assert.equal(new URL(made.json.url).origin, origin);
   const token = new URL(made.json.url).hash.slice(1);
   const read = extra => request('POST', '/api/shared', {token, ...extra});
-  assert.deepEqual((await read()).json, {expires:made.json.expires, clinical:[{title:chosen.title, date:chosen.date, type:'note', status:'pending', files:[{id:shown.id, name:shown.name}]}], habits:[]});
-  assert.equal((await read({file:shown.id})).content.toString(), 'Retirada marcada para sexta.');
-  assert.equal((await read({file:hidden.id})).status, 404);
+  const visitor = {name:' Ana Lima ', reason:'Consulta ou atendimento'};
+  for (const extra of [{}, {access:'x'}, {access:null}, {file:shown.id}]) assert.equal((await read(extra)).status, 403);
+  for (const wrong of [null, {}, {name:'Ana Lima'}, {name:'  ', reason:visitor.reason}, {name:'Ana Lima', reason:'x'.repeat(201)}])
+    assert.equal((await read({visitor:wrong})).status, 400);
+  const {access} = (await read({visitor})).json;
+  const view = (await read({access})).json;
+  assert.equal((await request('GET', '/api/shares', undefined, a)).json.active[0].label, 'Dra. Ana');
+  assert.deepEqual(view, {expires:made.json.expires, name:view.name, birthDate:null, created:view.created, clinical:[{title:chosen.title, date:chosen.date, type:'note', status:'pending', files:[{id:shown.id, name:shown.name}]}], habits:[]});
+  assert.equal((await read({access, file:shown.id})).content.toString(), 'Retirada marcada para sexta.');
+  assert.equal((await read({access, file:hidden.id})).status, 404);
   assert.equal((await request('DELETE', '/api/shares/' + made.json.id, undefined, b)).status, 404);
   assert.equal((await request('DELETE', '/api/shares/' + made.json.id, undefined, a)).status, 200);
-  assert.equal((await read()).status, 404);
+  assert.equal((await read({access})).status, 404);
+  const {accesses} = (await request('GET', '/api/shares', undefined, a)).json;
+  assert.deepEqual(accesses.map(({created, ...item}) => item), [{name:'Ana Lima', reason:visitor.reason, label:'Dra. Ana'}]);
+  assert.deepEqual((await request('GET', '/api/shares', undefined, b)).json.accesses, []);
   assert.equal((await read({file:shown.id})).status, 404);
+});
+
+test('vacinas e fatos com data aproximada são guardados e seguem no link com o nascimento', online, async () => {
+  const s = await account();
+  await request('PUT', '/api/profile', {birthDate:'1988-05-10', sex:'female'}, s);
+  const vaccine = {type:'vaccine', title:'Febre amarela', date:'1995-08-20', approximate:true, status:'finished', notes:'Relato da mãe.', attachments:[]};
+  const saved = (await request('POST', '/api/records', vaccine, s)).json.record;
+  assert.deepEqual([saved.type, saved.date, saved.approximate], ['vaccine', '1995-01-01', true]);
+  for (const wrong of [{approximate:'sim'}, {date:'2999-01-01'}]) assert.equal((await request('POST', '/api/records', {...vaccine, ...wrong}, s)).status, 400);
+  const {url} = (await request('POST', '/api/shares', {scope:'all', hours:1}, s)).json, token = url.split('#')[1];
+  const {access} = (await request('POST', '/api/shared', {token, visitor:{name:'Ana Lima', reason:'Segunda opinião'}})).json;
+  const view = (await request('POST', '/api/shared', {token, access})).json;
+  assert.deepEqual([view.birthDate, view.clinical[0].approximate], ['1988-05-10', true]);
+  const exact = (await request('PUT', '/api/records/' + saved.id, {...vaccine, approximate:false, revision:saved.revision}, s)).json.record;
+  assert.deepEqual([exact.date, exact.approximate], ['1995-08-20', false]);
 });
