@@ -6,8 +6,8 @@ const {createApi} = require('./api.cjs');
 
 const demoReports = new Set(['demo/01-titular-divergente.txt', 'demo/02-hemograma-lia.txt']);
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.txt': 'text/plain' };
-const files = new Set(['landing.html','landing.css','landing.js','index.html','gemeo.html','paciente.html','app.js','style.css','elo.svg','avatar.js','avatar.css','avatar-mulher.webp','avatar-homem.webp','avatar-crianca.webp','rotina.js','rotina.css','data.js','conta.js','conta.css','clinica.js','clinica.css','conversa.js','conversa.css','partilha.js','partilha.css','leitura.js','compartilhado.html']);
-const sharedPaths = new Set(['/compartilhado','/leitura.js','/partilha.css','/clinica.css','/rotina.css','/style.css','/elo.svg','/api/shared']);
+const files = new Set(['landing.html','landing.css','landing.js','index.html','gemeo.html','paciente.html','app.js','style.css','elo.svg','avatar.js','avatar.css','avatar-mulher.webp','avatar-homem.webp','avatar-crianca.webp','rotina.js','rotina.css','data.js','conta.js','conta.css','clinica.js','clinica.css','conversa.js','conversa.css','partilha.js','partilha.css','leitura.js','controles.js','controles.css','vida.js','vida.css','compartilhado.html']);
+const sharedPaths = new Set(['/compartilhado','/leitura.js','/controles.js','/controles.css','/vida.js','/vida.css','/partilha.css','/clinica.css','/rotina.css','/style.css','/elo.svg','/api/shared']);
 function createApp({dbPath, shareOrigin=process.env.ELO_SHARE_ORIGIN || ''}) {
   let publicHost;
   if (shareOrigin) {
@@ -30,7 +30,7 @@ function createApp({dbPath, shareOrigin=process.env.ELO_SHARE_ORIGIN || ''}) {
     } else if(!/^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(host)) return res.writeHead(403).end();
     if(pathname.startsWith('/api/')) return api(req,res);
     const isLanding = ['/', '/index.html', '/landing.html'].includes(pathname);
-    if(pathname==='/app') res.setHeader('X-Elo-Features','exam-acceptance history-sharing attachment-corrections full-history-sharing frontal-avatars');
+    if(pathname==='/app') res.setHeader('X-Elo-Features','exam-acceptance history-sharing attachment-corrections full-history-sharing frontal-avatars patient-profile');
     const file = isLanding ? 'index.html' : pathname === '/app' ? 'paciente.html' : pathname === '/compartilhado' ? 'compartilhado.html' : pathname.slice(1);
     if(!['GET','HEAD'].includes(req.method)||!(files.has(file)||demoReports.has(file))) return res.writeHead(404).end();
     fs.readFile(path.join(__dirname,file),(err,bytes)=>{
