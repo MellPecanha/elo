@@ -31,12 +31,12 @@ docker compose -p elo-local -f php/teste/compose.yml down
 1. Execute `npm run build:hostgator`. O pacote fica em `dist/hostgator`.
 2. No cPanel, crie o subdomínio `elo.mellpecanha.tech`, anote a raiz dele, selecione PHP 8.3 e ative o SSL. Confirme que `pdo_mysql` e `mbstring` estão ativas.
 3. Crie o banco e o usuário MySQL e associe os dois com todos os privilégios.
-4. No phpMyAdmin, selecione o banco e importe `elo-privado/migrations/001_inicial.sql` uma única vez.
+4. No phpMyAdmin, selecione o banco e importe os arquivos de `elo-privado/migrations` em ordem numérica, cada um uma única vez.
 5. Envie `elo-privado.zip` para `/home/USUARIO` e extraia. A pasta `elo-privado` precisa ficar em uma das quatro pastas acima da raiz do subdomínio, fora de `public_html`.
 6. Copie `config.exemplo.php` para `config.php`, preencha os valores e aplique a permissão 600. Em `elo-privado`, aplique 700.
 7. Envie `publico.zip` para a raiz do subdomínio, extraia e apague o arquivo `.zip`. Confira se `.htaccess` e `api/.user.ini` foram extraídos.
 
-Nas atualizações, substitua `src/` e `vendor/` e preserve `config.php` e `documentos/`. O backup precisa incluir o banco e a pasta `documentos/`.
+Nas atualizações, faça backup do banco e importe primeiro as migrations novas. Depois, substitua os arquivos públicos, `demo/`, `src/` e `vendor/` e preserve `config.php` e `documentos/`. O backup precisa incluir o banco e a pasta `documentos/`.
 
 ## Diferenças em relação ao servidor Node
 
