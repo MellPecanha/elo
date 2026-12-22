@@ -14,6 +14,12 @@ final class Habits
         return (new DateTimeImmutable('today 12:00'))->modify(sprintf('%+d days', $days))->format('Y-m-d');
     }
 
+    /** Limite para recusar datas de nascimento digitadas com o ano errado. */
+    public static function oldestBirth(): string
+    {
+        return ((int) date('Y') - 130) . '-01-01';
+    }
+
     public static function isDate(mixed $value): bool
     {
         return is_string($value) && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $value, $m) === 1

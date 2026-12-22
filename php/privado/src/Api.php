@@ -6,7 +6,8 @@ final class Api
 {
     private const MIB = 1024 * 1024;
     private const SESSION_SECONDS = 8 * 3600;
-    private const TYPES = ['exam', 'surgery', 'medication', 'note', 'allergy', 'consultation'];
+    private const TYPES = ['exam', 'surgery', 'medication', 'note', 'allergy', 'consultation', 'vaccine'];
+    private const SEXES = ['female', 'male'];
     private const STATUSES = ['recorded', 'pending', 'active', 'finished'];
     private const SIGNATURES = [
         'application/pdf' => '%PDF-',
@@ -135,10 +136,15 @@ final class Api
         ]);
     }
 
+    private static function user(array $account): array
+    {
+        return ['id' => $account['id'], 'name' => $account['name'], 'birthDate' => $account['birth_date'], 'sex' => $account['sex']];
+    }
+
     private static function view(array $account): array
     {
         return [
-            'user' => ['id' => $account['id'], 'name' => $account['name']],
+            'user' => self::user($account),
             'habits' => $account['habits'] === null ? null : json_decode($account['habits']),
             'revision' => $account['revision'],
         ];
@@ -153,13 +159,19 @@ final class Api
             throw new Failure(403, 'Origem não permitida.');
         }
         if ($path === '/api/shared' && $method === 'POST') {
-            $input = $this->body(1024);
+            $input = $this->body(4096);
             $shared = $this->shares->read($input->token ?? null);
+            if (property_exists($input, 'visitor')) {
+                $this->limit('share:' . ($_SERVER['REMOTE_ADDR'] ?? ''), 60);
+                self::json(201, ['access' => $this->shares->justify($shared, $input->visitor)]);
+                return;
+            }
+            $this->shares->requireAccess($shared, $input->access ?? null);
             if (property_exists($input, 'file')) {
                 $this->sendFile($this->shares->file($shared, $input->file));
                 return;
             }
-            unset($shared['uid']);
+            unset($shared['id'], $shared['uid'], $shared['label'], $shared['opens'], $shared['preview']);
             self::json(200, $shared);
             return;
         }
@@ -169,7 +181,7 @@ final class Api
         }
         $token = $_COOKIE['elo_session'] ?? '';
         $account = is_string($token) && $token !== ''
-            ? $this->db->one('SELECT a.id,a.name,a.habits,a.revision FROM accounts a JOIN sessions s ON s.uid=a.id WHERE s.token_hash=? AND s.expires>?',
+            ? $this->db->one('SELECT a.id,a.name,a.birth_date,a.sex,a.habits,a.revision FROM accounts a JOIN sessions s ON s.uid=a.id WHERE s.token_hash=? AND s.expires>?',
                 [hash('sha256', $token), self::now()])
             : null;
         if (!$account) throw new Failure(401, 'Entre para acessar sua conta.');
@@ -190,13 +202,15 @@ final class Api
             $this->db->run('DELETE FROM sessions WHERE token_hash=?', [hash('sha256', $token)]);
             $this->cookie('', 0);
             self::json(200, ['ok' => true]);
+        } elseif ($match('/api/profile') && $method === 'PUT') {
+            $this->saveProfile($account);
         } elseif ($match('/api/habits') && $method === 'PUT') {
             $this->saveHabits($uid);
         } elseif ($match('/api/shares') && $method === 'GET') {
             self::json(200, $this->shares->options($uid));
         } elseif ($match('/api/shares') && $method === 'POST') {
             $link = $this->shares->create($account, $this->body(256 * 1024));
-            self::json(201, ['id' => $link['id'], 'expires' => $link['expires'], 'url' => $this->origin . '/compartilhado#' . $link['token']]);
+            self::json(201, ['id' => $link['id'], 'expires' => $link['expires'], 'preview' => $link['preview'], 'url' => $this->origin . '/compartilhado#' . $link['token']]);
         } elseif ($match('/api/shares/' . self::ID) && $method === 'DELETE') {
             $this->shares->revoke($uid, $id);
             self::json(200, ['ok' => true]);
@@ -245,7 +259,7 @@ final class Api
             $taken = new Failure(409, 'Não foi possível cadastrar este CPF. Tente entrar.');
             if ($account) throw $taken;
             $hash = password_hash(self::digest($password), PASSWORD_BCRYPT, ['cost' => 12]);
-            $account = ['id' => Text::uuid(), 'name' => $name, 'habits' => null, 'revision' => 0];
+            $account = ['id' => Text::uuid(), 'name' => $name, 'birth_date' => null, 'sex' => null, 'habits' => null, 'revision' => 0];
             $openSession = ($input->session ?? null) !== false;
             $written = [];
             try {
@@ -275,15 +289,30 @@ final class Api
 
     private function seedDemo(array $account, array &$written): void
     {
-        $this->db->run('UPDATE accounts SET habits=?,revision=revision+1 WHERE id=?', [Text::json(Habits::demo($account['name'])), $account['id']]);
-        foreach (DemoRecords::make($account['name']) as $item) {
+        $demo = DemoRecords::make($account['name']);
+        $this->db->run('UPDATE accounts SET birth_date=?,sex=?,habits=?,revision=revision+1 WHERE id=?',
+            [$demo['birthDate'], $demo['sex'], Text::json(Habits::demo($account['name'])), $account['id']]);
+        foreach ($demo['records'] as $item) {
             $rid = Text::uuid();
-            $this->insertRecord($rid, $account['id'], $item['type'], $item['title'], $item['date'], $item['status'], $item['notes']);
+            $this->insertRecord($rid, $account['id'], $item['type'], $item['title'], $item['date'], (int) $item['approximate'], $item['status'], $item['notes']);
             foreach ($item['attachments'] as $file) {
                 $file['id'] = $written[] = Text::uuid();
                 $this->insertFile($rid, $file);
             }
         }
+    }
+
+    private function saveProfile(array $account): void
+    {
+        $input = $this->body(1024);
+        $birthDate = $input->birthDate ?? null;
+        $sex = $input->sex ?? null;
+        if (!Habits::isDate($birthDate) || $birthDate > Habits::dayOffset(0) || $birthDate < Habits::oldestBirth()) {
+            throw new Failure(400, 'Confira a data de nascimento.');
+        }
+        if (!in_array($sex, self::SEXES, true)) throw new Failure(400, 'Informe o sexo biológico.');
+        $this->db->run('UPDATE accounts SET birth_date=?,sex=? WHERE id=?', [$birthDate, $sex, $account['id']]);
+        self::json(200, ['user' => self::user(['birth_date' => $birthDate, 'sex' => $sex] + $account)]);
     }
 
     private function saveHabits(string $uid): void
@@ -402,8 +431,8 @@ final class Api
             }
         }
         $records = [];
-        foreach ($this->db->all('SELECT r.id,type,title,date,status,notes,revision FROM records r WHERE uid=?' . $filter . ' ORDER BY date DESC,r.seq DESC', $args) as $r) {
-            $records[$r['id']] = $r + ['attachments' => []];
+        foreach ($this->db->all('SELECT r.id,type,title,date,approximate,status,notes,revision FROM records r WHERE uid=?' . $filter . ' ORDER BY date DESC,r.seq DESC', $args) as $r) {
+            $records[$r['id']] = ['approximate' => (bool) $r['approximate']] + $r + ['attachments' => []];
         }
         $files = $this->db->all('SELECT f.id,rid,name,mime,size,text,x.method,x.complete,a.accepted_at,a.accepted_by
             FROM files f JOIN records r ON r.id=f.rid LEFT JOIN exam_readings x ON x.file_id=f.id
@@ -421,9 +450,9 @@ final class Api
         return array_values($records);
     }
 
-    private function insertRecord(string $id, string $uid, string ...$fields): void
+    private function insertRecord(string $id, string $uid, string|int ...$fields): void
     {
-        $this->db->run('INSERT INTO records(id,uid,type,title,date,status,notes) VALUES(?,?,?,?,?,?,?)', [$id, $uid, ...$fields]);
+        $this->db->run('INSERT INTO records(id,uid,type,title,date,approximate,status,notes) VALUES(?,?,?,?,?,?,?,?)', [$id, $uid, ...$fields]);
     }
 
     private function insertFile(string $rid, array $file): void
@@ -444,6 +473,12 @@ final class Api
         $date = $d->date ?? null;
         if (!in_array($type, self::TYPES, true) || !in_array($status, self::STATUSES, true) || !Habits::isDate($date)) {
             throw new Failure(400, 'Confira o tipo, a data e a situação do registro.');
+        }
+        // Sem dia e mês conhecidos, só o ano vale.
+        $approximate = $d->approximate ?? false;
+        if ($approximate) $date = substr($date, 0, 4) . '-01-01';
+        if (!is_bool($approximate) || $approximate && (int) $date > (int) date('Y')) {
+            throw new Failure(400, 'Use a data aproximada só para o que já aconteceu.');
         }
         $attachments = $d->attachments ?? [];
         if (!is_array($attachments) || count($attachments) > 3 || array_filter($attachments, fn($f) => !is_object($f))) {
@@ -481,15 +516,15 @@ final class Api
         $rid = $id ?? Text::uuid();
         $removed = [];
         try {
-            $this->db->transaction(function () use ($d, $id, $rid, $uid, $type, $title, $date, $status, $notes, $keep, $fresh, &$removed) {
+            $this->db->transaction(function () use ($d, $id, $rid, $uid, $type, $title, $date, $approximate, $status, $notes, $keep, $fresh, &$removed) {
                 if ($id) {
                     $current = $this->db->one('SELECT revision FROM records WHERE id=? AND uid=? FOR UPDATE', [$id, $uid]) ?? throw new Failure(404, 'Registro não encontrado.');
                     if (property_exists($d, 'revision') && $d->revision !== $current['revision']) {
                         throw new Failure(409, 'Este registro foi alterado. Reabra o prontuário antes de salvar.');
                     }
-                    $this->db->run('UPDATE records SET revision=revision+1,type=?,title=?,date=?,status=?,notes=? WHERE id=?', [$type, $title, $date, $status, $notes, $id]);
+                    $this->db->run('UPDATE records SET revision=revision+1,type=?,title=?,date=?,approximate=?,status=?,notes=? WHERE id=?', [$type, $title, $date, (int) $approximate, $status, $notes, $id]);
                 } else {
-                    $this->insertRecord($rid, $uid, $type, $title, $date, $status, $notes);
+                    $this->insertRecord($rid, $uid, $type, $title, $date, (int) $approximate, $status, $notes);
                 }
                 $existing = array_column($this->db->all('SELECT id FROM files WHERE rid=?', [$rid]), 'id');
                 if (array_diff($keep, $existing)) throw new Failure(400, 'Escolha um anexo deste registro.');

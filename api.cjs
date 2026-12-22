@@ -5,13 +5,13 @@ const {promisify} = require('node:util');
 const fs = require('node:fs');
 const path = require('node:path');
 const derive = promisify(scrypt);
-const {validateHabits}=require('./data.js');
+const {validateHabits,dayOffset}=require('./data.js');
 const {seedDemoAccount}=require('./demo-seed.cjs');
 const {reviewExam}=require('./exam-review.cjs');
 const {extractPdf,readExamText}=require('./extract.cjs');
 const MiB = 1024 * 1024;
 const hours = 8 * 60 * 60;
-const types = ['exam','surgery','medication','note','allergy','consultation'];
+const types = ['exam','surgery','medication','note','allergy','consultation','vaccine'];
 const statuses = ['recorded','pending','active','finished'];
 function fail(status, message) { throw Object.assign(new Error(message), {status}); }
 function string(input, max, label, required = true) {
@@ -75,8 +75,13 @@ function createApi({dbPath, shareOrigin=''}) {
     CREATE INDEX IF NOT EXISTS record_files ON files(rid);
     CREATE TABLE IF NOT EXISTS exam_readings(file_id TEXT PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE, method TEXT NOT NULL, complete INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS exam_acceptances(file_id TEXT PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE, accepted_at TEXT NOT NULL, accepted_by TEXT NOT NULL);`);
-  if(!db.prepare('PRAGMA table_info(records)').all().some(col=>col.name==='revision'))
-    db.exec('ALTER TABLE records ADD COLUMN revision INTEGER NOT NULL DEFAULT 1');
+  const recordColumns=db.prepare('PRAGMA table_info(records)').all().map(col=>col.name);
+  for(const [column,start] of [['revision',1],['approximate',0]])
+    if(!recordColumns.includes(column)) db.exec('ALTER TABLE records ADD COLUMN '+column+' INTEGER NOT NULL DEFAULT '+start);
+  // Contas anteriores ficam com NULL e respondem à configuração no próximo acesso.
+  const accountColumns=db.prepare('PRAGMA table_info(accounts)').all().map(col=>col.name);
+  for(const column of ['birth_date','sex'])
+    if(!accountColumns.includes(column)) db.exec('ALTER TABLE accounts ADD COLUMN '+column+' TEXT');
   const shares = require('./shares.cjs').createShares(db);
   function sendFile(res, file) {
     res.writeHead(200,{'Content-Type':file.mime,'Content-Disposition':"attachment; filename*=UTF-8''"+encodeURIComponent(file.name).replace(/'/g,'%27'),'Content-Length':file.bytes.length});
@@ -91,7 +96,8 @@ function createApi({dbPath, shareOrigin=''}) {
     if(++entry.n>max) fail(429,'Muitas tentativas. Tente novamente em alguns minutos.');
     rate.set(key,entry);
   }
-  const view=a=>({user:{id:a.id,name:a.name},habits:a.habits?JSON.parse(a.habits):null,revision:a.revision});
+  const userView=a=>({id:a.id,name:a.name,birthDate:a.birth_date,sex:a.sex});
+  const view=a=>({user:userView(a),habits:a.habits?JSON.parse(a.habits):null,revision:a.revision});
   function identity(req) {
     const token=(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith('elo_session='))?.slice(12)||'';
     const account=q('SELECT a.* FROM accounts a JOIN sessions s ON s.uid=a.id WHERE s.token=? AND s.expires>?').get(token,Date.now());
@@ -136,12 +142,12 @@ function createApi({dbPath, shareOrigin=''}) {
     const args=id?[account.id,id]:[account.id];
     const pending=q("SELECT f.id FROM files f JOIN records r ON r.id=f.rid LEFT JOIN exam_readings x ON x.file_id=f.id WHERE x.file_id IS NULL AND r.type='exam' AND r.uid=?"+filters).all(...args);
     for(const file of pending) await refreshReading(account.id,file.id);
-    const rows=q('SELECT r.id,type,title,date,status,notes,revision FROM records r WHERE uid=?'+filters+' ORDER BY date DESC,r.rowid DESC').all(...args);
+    const rows=q('SELECT r.id,type,title,date,approximate,status,notes,revision FROM records r WHERE uid=?'+filters+' ORDER BY date DESC,r.rowid DESC').all(...args);
     const files=q(`SELECT f.id,rid,name,mime,length(bytes) AS size,text,x.method,x.complete,
       a.accepted_at AS acceptedAt,a.accepted_by AS acceptedBy FROM files f JOIN records r ON r.id=f.rid
       LEFT JOIN exam_readings x ON x.file_id=f.id LEFT JOIN exam_acceptances a ON a.file_id=f.id
       WHERE r.uid=?`+filters+' ORDER BY f.rowid').all(...args);
-    const map=new Map(rows.map(r=>[r.id,Object.assign(r,{attachments:[]})]));
+    const map=new Map(rows.map(r=>[r.id,Object.assign(r,{approximate:!!r.approximate,attachments:[]})]));
     for(const {rid,method,complete,acceptedAt,acceptedBy,...file} of files){
       const record=map.get(rid);
       file.acceptance=record.type==='exam' && acceptedAt ? {acceptedAt,acceptedBy} : null;
@@ -161,10 +167,15 @@ function createApi({dbPath, shareOrigin=''}) {
       const publicRead = p==='/api/shared' && method==='POST';
       if ((origin && origin!==scheme+'://'+req.headers.host && !(publicRead && origin===shareOrigin)) || req.headers['sec-fetch-site']==='cross-site') fail(403,'Origem não permitida.');
       if(publicRead) {
-        const input=await body(req,1024);
+        const input=await body(req,4096);
         const shared=shares.read(input.token);
+        if(Object.hasOwn(input,'visitor')) {
+          limit('share:'+(req.socket?.remoteAddress||'local'),60);
+          return reply(201,{access:shares.justify(shared,input.visitor)});
+        }
+        shares.requireAccess(shared,input.access);
         if(Object.hasOwn(input,'file')) return sendFile(res,shares.file(shared,input.file));
-        return reply(200,{expires:shared.expires,clinical:shared.clinical,habits:shared.habits});
+        return reply(200,{expires:shared.expires,name:shared.name,birthDate:shared.birthDate,created:shared.created,clinical:shared.clinical,habits:shared.habits});
       }
       if (method==='POST' && ['/api/register','/api/login'].includes(p)) {
         const register=p==='/api/register';
@@ -203,8 +214,8 @@ function createApi({dbPath, shareOrigin=''}) {
       if(req.headers['x-elo-user']!==uid) fail(403,'A conta ativa mudou. Entre novamente.');
       if(p==='/api/shares' && method==='GET') return reply(200,shares.options(uid));
       if(p==='/api/shares' && method==='POST') {
-        const {id,token,expires}=shares.create(account,await body(req,256*1024));
-        return reply(201,{id,expires,url:shareOrigin+'/compartilhado#'+token});
+        const {id,token,preview,expires}=shares.create(account,await body(req,256*1024));
+        return reply(201,{id,expires,preview,url:shareOrigin+'/compartilhado#'+token});
       }
       const shareId=p.match(/^\/api\/shares\/([a-f0-9-]{36})$/);
       if(shareId && method==='DELETE') {
@@ -213,6 +224,15 @@ function createApi({dbPath, shareOrigin=''}) {
       }
       if(p==='/api/logout'&&method==='POST'){
         q('DELETE FROM sessions WHERE token=?').run(token);res.setHeader('Set-Cookie',cookie(req,'',0));return reply(200,{ok:true});
+      }
+      if(p==='/api/profile'&&method==='PUT'){
+        const {birthDate,sex}=await body(req,1024);
+        const day=typeof birthDate==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(birthDate)?new Date(birthDate+'T12:00:00Z'):null;
+        if(!day||!Number.isFinite(+day)||day.toISOString().slice(0,10)!==birthDate||birthDate>dayOffset(0)||birthDate<(new Date().getFullYear()-130)+'-01-01')
+          fail(400,'Confira a data de nascimento.');
+        if(!['female','male'].includes(sex))fail(400,'Informe o sexo biológico.');
+        q('UPDATE accounts SET birth_date=?,sex=? WHERE id=?').run(birthDate,sex,uid);
+        return reply(200,{user:userView({...account,birth_date:birthDate,sex})});
       }
       if(p==='/api/habits'&&method==='PUT'){
         const {habits,revision}=await body(req,4*MiB);
@@ -288,6 +308,9 @@ function createApi({dbPath, shareOrigin=''}) {
         const title=string(d.title,180,'título'),notes=string(d.notes??'',20000,'observações',false);
         const day=new Date(d.date+'T12:00:00Z');
         if(!types.includes(d.type)||!statuses.includes(d.status)||!/^\d{4}-\d{2}-\d{2}$/.test(d.date)||!Number.isFinite(+day)||day.toISOString().slice(0,10)!==d.date)fail(400,'Confira o tipo, a data e a situação do registro.');
+        // Sem dia e mês conhecidos, só o ano vale.
+        const approximate=d.approximate??false, date=approximate?d.date.slice(0,4)+'-01-01':d.date;
+        if(typeof approximate!=='boolean'||approximate&&+date.slice(0,4)>new Date().getFullYear())fail(400,'Use a data aproximada só para o que já aconteceu.');
         const files=d.attachments??[];
         if(!Array.isArray(files)||files.length>3||files.some(f=>!f||typeof f!=='object'))fail(400,'Use até três anexos por registro.');
         const id=m?m[1]:randomUUID(), keep=new Set(), fresh=[];
@@ -323,8 +346,8 @@ function createApi({dbPath, shareOrigin=''}) {
             const current=q('SELECT revision FROM records WHERE id=? AND uid=?').get(id,uid);
             if(!current)fail(404,'Registro não encontrado.');
             if(d.revision!==undefined && d.revision!==current.revision)fail(409,'Este registro foi alterado. Reabra o prontuário antes de salvar.');
-            if(!q('UPDATE records SET revision=revision+1,type=?,title=?,date=?,status=?,notes=? WHERE id=? AND uid=?').run(d.type,title,d.date,d.status,notes,id,uid).changes)fail(404,'Registro não encontrado.');
-          }else q('INSERT INTO records (id,uid,type,title,date,status,notes) VALUES(?,?,?,?,?,?,?)').run(id,uid,d.type,title,d.date,d.status,notes);
+            if(!q('UPDATE records SET revision=revision+1,type=?,title=?,date=?,approximate=?,status=?,notes=? WHERE id=? AND uid=?').run(d.type,title,date,Number(approximate),d.status,notes,id,uid).changes)fail(404,'Registro não encontrado.');
+          }else q('INSERT INTO records (id,uid,type,title,date,approximate,status,notes) VALUES(?,?,?,?,?,?,?,?)').run(id,uid,d.type,title,date,Number(approximate),d.status,notes);
           const existing=q('SELECT id FROM files WHERE rid=?').all(id).map(f=>f.id);
           for(const key of keep)if(!existing.includes(key))fail(400,'Escolha um anexo deste registro.');
           for(const key of existing)if(!keep.has(key))q('DELETE FROM files WHERE rid=? AND id=?').run(id,key);
