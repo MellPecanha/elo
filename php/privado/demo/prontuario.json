@@ -1,0 +1,426 @@
+{
+ "birthDate": "1988-05-10",
+ "sex": "female",
+ "records": [
+  {
+   "type": "vaccine",
+   "title": "BCG, dose única",
+   "date": "1988-05-12",
+   "status": "finished",
+   "notes": "Transcrito da caderneta de vacinação. Aplicada na maternidade.",
+   "files": []
+  },
+  {
+   "type": "vaccine",
+   "title": "Poliomielite e DTP, 1ª dose",
+   "date": "1988-07-14",
+   "status": "finished",
+   "notes": "Transcrito da caderneta de vacinação. Unidade básica de saúde do bairro.",
+   "files": []
+  },
+  {
+   "type": "vaccine",
+   "title": "Poliomielite e DTP, 3ª dose",
+   "date": "1988-11-17",
+   "status": "finished",
+   "notes": "Transcrito da caderneta de vacinação. Esquema básico completo.",
+   "files": []
+  },
+  {
+   "type": "vaccine",
+   "title": "Sarampo, dose aos 9 meses",
+   "date": "1989-02-16",
+   "status": "finished",
+   "notes": "Transcrito da caderneta de vacinação. Sem reações anotadas.",
+   "files": []
+  },
+  {
+   "type": "note",
+   "title": "Catapora",
+   "date": "1994-01-01",
+   "approximate": true,
+   "status": "finished",
+   "notes": "Relato da mãe. Sem internação. A família não lembra o mês.",
+   "files": []
+  },
+  {
+   "type": "note",
+   "title": "Fratura do rádio direito",
+   "date": "1997-09-04",
+   "status": "finished",
+   "notes": "Queda de bicicleta. Gesso por seis semanas, segundo relato da família.",
+   "files": []
+  },
+  {
+   "type": "allergy",
+   "title": "Alergia a penicilina",
+   "date": "2001-03-27",
+   "status": "recorded",
+   "notes": "Manchas vermelhas e coceira após amoxicilina, segundo anotação da consulta. Informar em todo atendimento.",
+   "files": []
+  },
+  {
+   "type": "vaccine",
+   "title": "Hepatite B, 1ª dose",
+   "date": "2001-08-20",
+   "status": "finished",
+   "notes": "Transcrito da caderneta de vacinação. Aplicada na escola.",
+   "files": []
+  },
+  {
+   "type": "vaccine",
+   "title": "Hepatite B, 3ª dose",
+   "date": "2002-02-22",
+   "status": "finished",
+   "notes": "Transcrito da caderneta de vacinação. Esquema completo.",
+   "files": []
+  },
+  {
+   "type": "note",
+   "title": "Primeiras crises de enxaqueca",
+   "date": "2003-01-01",
+   "approximate": true,
+   "status": "finished",
+   "notes": "Relato da paciente. Crises mensais na adolescência, hoje raras.",
+   "files": []
+  },
+  {
+   "type": "surgery",
+   "title": "Apendicectomia",
+   "date": "2005-05-05",
+   "status": "finished",
+   "notes": "Cirurgia de urgência com dois dias de internação. Sem documento guardado.",
+   "files": []
+  },
+  {
+   "type": "vaccine",
+   "title": "Dupla viral (sarampo e rubéola)",
+   "date": "2008-08-23",
+   "status": "finished",
+   "notes": "Transcrito da caderneta de vacinação. Campanha nacional de vacinação contra a rubéola.",
+   "files": []
+  },
+  {
+   "type": "medication",
+   "title": "Anticoncepcional oral",
+   "date": "2010-01-01",
+   "approximate": true,
+   "status": "finished",
+   "notes": "Uso por cerca de seis anos, encerrado com orientação da ginecologista. Início informado de memória.",
+   "files": []
+  },
+  {
+   "type": "consultation",
+   "title": "Primeira consulta com clínico geral",
+   "date": "2014-02-07",
+   "status": "finished",
+   "notes": "Avaliação de rotina. Histórico familiar anotado: mãe com hipotireoidismo e pai com hipertensão.",
+   "files": []
+  },
+  {
+   "type": "vaccine",
+   "title": "Febre amarela",
+   "date": "2018-01-27",
+   "status": "finished",
+   "notes": "Comprovante de vacinação. Campanha estadual.",
+   "files": []
+  },
+  {
+   "type": "vaccine",
+   "title": "Dupla adulto (dT), reforço",
+   "date": "2019-06-18",
+   "status": "finished",
+   "notes": "Comprovante de vacinação. Próximo reforço previsto em dez anos, conforme a caderneta.",
+   "files": []
+  },
+  {
+   "type": "exam",
+   "title": "Exames de rotina",
+   "date": "2019-07-02",
+   "status": "recorded",
+   "notes": "Hemograma e glicemia pedidos na consulta anual.",
+   "files": [
+    {
+     "name": "exames-rotina-2019.txt",
+     "lines": [
+      "Documento fictício para demonstração do Elo.",
+      "Laudo laboratorial",
+      "Paciente: {paciente}",
+      "Data da coleta: {data}",
+      "Hemoglobina: 13,1 g/dL",
+      "Hematócrito: 39 %",
+      "Glicemia de jejum: 88 mg/dL"
+     ]
+    }
+   ]
+  },
+  {
+   "type": "consultation",
+   "title": "Acompanhamento nutricional",
+   "date": "2020-12-12",
+   "status": "finished",
+   "notes": "Seis encontros por vídeo. Plano alimentar encerrado em maio de 2021.",
+   "files": []
+  },
+  {
+   "type": "vaccine",
+   "title": "COVID-19, 1ª dose",
+   "date": "2021-07-28",
+   "status": "finished",
+   "notes": "Comprovante de vacinação do município.",
+   "files": []
+  },
+  {
+   "type": "vaccine",
+   "title": "COVID-19, 2ª dose",
+   "date": "2021-10-06",
+   "status": "finished",
+   "notes": "Comprovante de vacinação do município. Dor no braço por um dia.",
+   "files": []
+  },
+  {
+   "type": "vaccine",
+   "title": "COVID-19, reforço",
+   "date": "2022-02-09",
+   "status": "finished",
+   "notes": "Comprovante de vacinação do município.",
+   "files": []
+  },
+  {
+   "type": "exam",
+   "title": "Hemograma e ferritina",
+   "date": "2022-03-15",
+   "status": "recorded",
+   "notes": "Pedido após queixa de cansaço.",
+   "files": [
+    {
+     "name": "hemograma-2022-03.txt",
+     "lines": [
+      "Documento fictício para demonstração do Elo.",
+      "Laudo laboratorial",
+      "Paciente: {paciente}",
+      "Data da coleta: {data}",
+      "Hemoglobina: 10,9 g/dL",
+      "Hematócrito: 33 %",
+      "Ferritina: 8 ng/mL"
+     ]
+    }
+   ]
+  },
+  {
+   "type": "consultation",
+   "title": "Consulta com clínica geral",
+   "date": "2022-03-22",
+   "status": "finished",
+   "notes": "A médica registrou anemia por deficiência de ferro e pediu novo hemograma em seis meses.",
+   "files": []
+  },
+  {
+   "type": "medication",
+   "title": "Sulfato ferroso 40 mg",
+   "date": "2022-03-22",
+   "status": "finished",
+   "notes": "Conforme receita: 1 comprimido por dia. Encerrado em setembro de 2022.",
+   "files": []
+  },
+  {
+   "type": "exam",
+   "title": "Hemograma de controle",
+   "date": "2022-09-20",
+   "status": "recorded",
+   "notes": "Coleta feita ao fim do tratamento com ferro.",
+   "files": [
+    {
+     "name": "hemograma-2022-09.txt",
+     "lines": [
+      "Documento fictício para demonstração do Elo.",
+      "Laudo laboratorial",
+      "Paciente: {paciente}",
+      "Data da coleta: {data}",
+      "Hemoglobina: 12,8 g/dL",
+      "Hematócrito: 38 %",
+      "Ferritina: 41 ng/mL"
+     ]
+    }
+   ]
+  },
+  {
+   "type": "vaccine",
+   "title": "COVID-19 bivalente",
+   "date": "2023-05-03",
+   "status": "finished",
+   "notes": "Comprovante de vacinação do município.",
+   "files": []
+  },
+  {
+   "type": "exam",
+   "title": "TSH e T4 livre",
+   "date": "2023-08-10",
+   "status": "recorded",
+   "notes": "Pedido pela clínica geral.",
+   "files": [
+    {
+     "name": "tireoide-2023.txt",
+     "lines": [
+      "Documento fictício para demonstração do Elo.",
+      "Laudo laboratorial",
+      "Paciente: {paciente}",
+      "Data da coleta: {data}",
+      "Exame: função da tireoide",
+      "TSH: 7,8 mUI/L",
+      "T4 livre: 0,8 ng/dL"
+     ]
+    }
+   ]
+  },
+  {
+   "type": "consultation",
+   "title": "Consulta com endocrinologista",
+   "date": "2023-08-24",
+   "status": "finished",
+   "notes": "O médico registrou hipotireoidismo e iniciou tratamento. Retornos semestrais.",
+   "files": []
+  },
+  {
+   "type": "medication",
+   "title": "Levotiroxina 50 mcg",
+   "date": "2023-08-24",
+   "status": "active",
+   "notes": "Conforme receita: 1 comprimido por dia, em jejum.",
+   "files": []
+  },
+  {
+   "type": "exam",
+   "title": "Papanicolau",
+   "date": "2024-09-17",
+   "status": "recorded",
+   "notes": "Resultado entregue em papel. Laudo ainda não digitalizado.",
+   "files": []
+  },
+  {
+   "type": "vaccine",
+   "title": "Influenza 2025",
+   "date": "2025-05-06",
+   "status": "finished",
+   "notes": "Comprovante de vacinação. Campanha anual.",
+   "files": []
+  },
+  {
+   "type": "surgery",
+   "title": "Artroscopia de joelho",
+   "offset": -330,
+   "status": "finished",
+   "notes": "Joelho esquerdo, lesão de menisco. Alta no mesmo dia. Dados do comprovante de internação.",
+   "files": [
+    {
+     "name": "comprovante-internacao.txt",
+     "lines": [
+      "Documento fictício para demonstração do Elo.",
+      "Comprovante de internação",
+      "Procedimento registrado: artroscopia de joelho.",
+      "Unidade: Hospital Mirante.",
+      "Protocolo de internação: MIR-2036.",
+      "Data de entrada: {data}."
+     ]
+    }
+   ]
+  },
+  {
+   "type": "medication",
+   "title": "Naproxeno 500 mg",
+   "offset": -329,
+   "status": "finished",
+   "notes": "Conforme receita: 1 comprimido a cada 12 horas por cinco dias, após a artroscopia.",
+   "files": []
+  },
+  {
+   "type": "allergy",
+   "title": "Sensibilidade a adesivo de curativo",
+   "offset": -322,
+   "status": "recorded",
+   "notes": "Vermelhidão no local do curativo depois da artroscopia. Relato da paciente.",
+   "files": []
+  },
+  {
+   "type": "vaccine",
+   "title": "Influenza, dose anual",
+   "offset": -220,
+   "status": "finished",
+   "notes": "Comprovante de vacinação. Campanha anual.",
+   "files": []
+  },
+  {
+   "type": "consultation",
+   "title": "Consulta de acompanhamento",
+   "offset": -35,
+   "status": "finished",
+   "notes": "Endocrinologia, Unidade Horizonte. Dose da levotiroxina mantida. Pedidos hemograma e ultrassonografia.",
+   "files": []
+  },
+  {
+   "type": "medication",
+   "title": "Vitamina D 1.000 UI",
+   "offset": -30,
+   "status": "active",
+   "notes": "Conforme receita: 1 cápsula por dia.",
+   "files": []
+  },
+  {
+   "type": "exam",
+   "title": "Hemograma de acompanhamento",
+   "offset": -8,
+   "status": "recorded",
+   "notes": "Coleta registrada. O comprovante identifica o protocolo e o local da coleta.",
+   "files": [
+    {
+     "name": "comprovante-coleta.pdf",
+     "lines": [
+      "Comprovante de coleta",
+      "Exemplo ficticio para demonstracao.",
+      "Protocolo da coleta: ELO-4827.",
+      "Data da coleta: {data}.",
+      "Local: Unidade Horizonte, sala 3."
+     ]
+    },
+    {
+     "name": "hemograma-exemplo.txt",
+     "lines": [
+      "Laudo laboratorial fictício para demonstração",
+      "Paciente: {paciente}",
+      "Hemoglobina: 13,8 g/dL",
+      "Hematócrito: 41 %",
+      "Glicemia de jejum: 91 mg/dL",
+      "Origem: laboratório fictício da Unidade Horizonte."
+     ]
+    }
+   ]
+  },
+  {
+   "type": "exam",
+   "title": "Ultrassonografia de tireoide",
+   "offset": 4,
+   "status": "pending",
+   "notes": "Exame agendado na Unidade Horizonte. O laudo ainda não foi anexado.",
+   "files": []
+  },
+  {
+   "type": "consultation",
+   "title": "Consulta de retorno",
+   "offset": 12,
+   "status": "pending",
+   "notes": "Endocrinologia. Retorno agendado. Os detalhes do atendimento constam no comprovante.",
+   "files": [
+    {
+     "name": "agendamento-retorno.txt",
+     "lines": [
+      "Documento fictício para demonstração do Elo.",
+      "Data do retorno: {data}.",
+      "Horário do retorno: 14h30.",
+      "Local: Clínica Jardim, consultório 2.",
+      "Protocolo do retorno: JAR-619."
+     ]
+    }
+   ]
+  }
+ ]
+}
