@@ -2,6 +2,8 @@
   'use strict';
   const online = location.protocol === 'http:' || location.protocol === 'https:';
   let user = null, version = 0, hooks, channel, sessionCheck, checking = false;
+  // Enquanto a configuração não termina, o restante do aplicativo não vê a conta.
+  let settingUp = false;
   let testCredentials = null;
   const appName = 'Elo · Área do paciente';
   function blank(name) {
@@ -10,6 +12,7 @@
   function lock(message) {
     ++version;
     user = null;
+    settingUp = false;
     window.CareData.clearAccount();
     window.EloChat?.reset();
     hooks.locked();
@@ -64,16 +67,25 @@
     ++version;
     user=session.user;
     sync(session);
+    if(!user.birthDate || !user.sex) return showSetup();
+    openApp();
+  }
+  function openApp() {
+    settingUp=false;
     document.body.classList.remove('auth-page');
     hooks.ready();
   }
+  async function saveIdentity(identity) {
+    user=(await request('/profile',{method:'PUT',body:identity})).user;
+  }
+  const oldestBirth=()=>(new Date().getFullYear()-130)+'-01-01';
   async function verify() {
     if(!user || checking) return;
     checking=true;
     try {
       const session=await request('/session',{},false);
       if(session.user.id!==user?.id) lock('Outra conta foi aberta neste navegador. Entre novamente.');
-      else if(session.revision>sessionCheck) {
+      else if(!settingUp && session.revision>sessionCheck) {
         sync(session);
         if(!document.querySelector('dialog[open]') && !document.activeElement?.closest('form')) hooks.ready();
       }
@@ -135,7 +147,7 @@
       <h1>Já existe uma conta aberta neste navegador</h1>
       <p class="auth-intro">Para experimentar o Elo com dados fictícios, saia da conta atual.</p>
       <div class="auth-form"><a class="primary" href="/app">Continuar na minha conta</a>
-      <button class="secondary" type="button">Sair e preparar login de teste</button>
+      <button class="secondary" type="button">Sair e abrir o perfil de teste</button>
       <p class="auth-message" role="status"></p></div></section>`;
     const button=main.querySelector('button');
     button.onclick=async ()=>{
@@ -176,18 +188,18 @@
     main.innerHTML=`<section class="auth-shell${settled?' settled':''}"><div class="auth-art">
       <svg class="auth-rings" viewBox="0 0 48 48" fill="none" aria-hidden="true"><ellipse pathLength="1" cx="24" cy="24" rx="7" ry="15" transform="rotate(-43 24 24)"/><ellipse pathLength="1" cx="24" cy="24" rx="7" ry="15" transform="rotate(43 24 24)"/></svg>
       <div class="auth-caption"><h2>Sua história de saúde, em ordem</h2><p>Exames, cirurgias, medicamentos e consultas em um só lugar.</p></div>
-      <div class="auth-timeline" aria-hidden="true"><ul>
-        <li><i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="8" width="19" height="8" rx="4" transform="rotate(-45 12 12)"/><path d="M12 10v.01M10 12v.01M14 12v.01M12 14v.01"/></svg></i><div><strong>Artroscopia de joelho</strong><span>Hospital Mirante</span><em>Concluída</em></div><time><b>25</b>jan</time></li>
-        <li><i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v14a2 2 0 0 0 4 0V3M10 11h4"/></svg></i><div><strong>Hemograma</strong><span>Hemoglobina 13,8 g/dL</span><em>2 anexos</em></div><time><b>13</b>dez</time></li>
-        <li class="next"><i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4M9 15l2 2 4-4"/></svg></i><div><strong>Consulta de retorno</strong><span>Clínica Jardim, às 14h30</span><em>Próxima</em></div><time><b>2</b>jan</time></li>
-      </ul><small>Registros fictícios</small></div>
-      </div><div class="auth-content"><div class="auth-form-wrap"><h1>${register?'Crie sua conta':'Entre no Elo'}</h1><p class="auth-intro">${register?'Leva um minuto. Depois é só guardar seu primeiro registro.':'Seus exames e consultas estão a uma senha de distância.'}</p>
+      <div class="auth-timeline"><ul>
+        <li><i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v14a2 2 0 0 0 4 0V3M10 11h4"/></svg></i><div><strong>Exames</strong><span>Laudos em PDF, foto ou texto</span></div></li>
+        <li><i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="8" width="19" height="8" rx="4" transform="rotate(-45 12 12)"/><path d="M12 10v.01M10 12v.01M14 12v.01M12 14v.01"/></svg></i><div><strong>Medicamentos e cirurgias</strong><span>O que você usa e o que já fez</span></div></li>
+        <li><i><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4M9 15l2 2 4-4"/></svg></i><div><strong>Consultas</strong><span>As próximas e as que passaram</span></div></li>
+      </ul></div>
+      </div><div class="auth-content"><div class="auth-form-wrap"><h1>${register?'Crie sua conta':'Entre no Elo'}</h1><p class="auth-intro">${register?'Primeiro, os dados de acesso. Depois, você configura o seu gêmeo digital.':'Seus exames e consultas estão a uma senha de distância.'}</p>
       <form class="auth-form">${register?'<label>Nome completo do paciente<input required autocomplete="name" name="name" maxlength="60"></label>':''}
       <label>CPF<input required inputmode="numeric" autocomplete="username" name="cpf" maxlength="14" placeholder="000.000.000-00"></label>
       <div class="auth-field"><label for="auth-password">Senha</label><div class="auth-password"><input required id="auth-password" type="password" name="password" autocomplete="${register?'new-password':'current-password'}" ${register?'minlength="10" aria-describedby="auth-hint"':''} maxlength="128"><button type="button" aria-label="Mostrar senha" aria-pressed="false">Mostrar</button></div>
       ${register?'<div class="auth-meter" aria-hidden="true"><i></i></div><small id="auth-hint">Use pelo menos 10 caracteres.</small>':''}</div>
       <p class="auth-message" role="status" aria-live="polite"></p><button class="primary" type="submit">${register?'Criar conta':'Entrar'}</button>
-      ${register?'':'<p class="auth-or">Só quer conhecer?</p><button class="secondary" type="button" data-test-login>Preencher login de teste</button>'}</form>
+      ${register?'':'<p class="auth-or">Só quer conhecer?</p><button class="secondary" type="button" data-test-login>Usar perfil de teste</button>'}</form>
       ${register?'':'<details class="auth-demo-files" hidden><summary>Baixar laudos fictícios para o teste</summary><ul><li><a download href="/demo/01-titular-divergente.txt">Laudo de outro titular (.txt)</a></li><li><a download href="/demo/02-hemograma-lia.txt">Hemograma de Lia (.txt)</a></li></ul></details>'}
       <p class="auth-switch">${register?'Já tem uma conta?':'Primeiro acesso?'} <button type="button">${register?'Entrar':'Criar conta'}</button></p></div></div></section>`;
     const form=main.querySelector('form'), status=form.querySelector('.auth-message');
@@ -222,15 +234,15 @@
     }
     if(fill) fill.onclick=async ()=>{
       if(form.dataset.busy) return;
-      setBusy(true);say('Preparando conta de teste…');
+      setBusy(true);say('Preparando perfil de teste…');
       try {
         const credentials=await prepareTestLogin();
         if(!form.isConnected) return;
         cpf.value=credentials.cpf;
         password.value=credentials.password;
         form.classList.add('filled');
-        main.querySelector('h1').textContent='Experimentar o Elo';
-        main.querySelector('.auth-intro').textContent='A conta fictícia está pronta. Selecione Entrar para explorar o prontuário de exemplo.';
+        main.querySelector('h1').textContent='Conhecer o Elo';
+        main.querySelector('.auth-intro').textContent='O perfil de teste está pronto, com dados fictícios. Selecione Entrar para explorar.';
         main.querySelector('.auth-demo-files').hidden=false;
         say('Dados de teste preenchidos. Clique em Entrar.');
       }catch(error){say(error.message,true);}
@@ -253,6 +265,62 @@
       finally{setBusy(false);}
     };
   }
+  function showSetup() {
+    settingUp=true;
+    authHeader();
+    const account=document.querySelector('#account');
+    const leave=document.createElement('button');
+    leave.type='button';leave.className='logout-action';leave.textContent='Sair';leave.onclick=logout;
+    account.replaceChildren(leave);
+    const main=document.querySelector('#main');
+    const {profile}=window.CareData.getState();
+    main.innerHTML=`<section class="auth-shell setup"><div class="auth-art">
+      <div class="auth-caption"><h2>Seu gêmeo digital</h2><p data-twin-text role="status">Escolha o sexo biológico para ele tomar forma.</p></div>
+      <div class="setup-twin" data-twin></div></div>
+      <div class="auth-content"><div class="auth-form-wrap"><h1 tabindex="-1">Conte sobre você</h1><p class="auth-intro">Falta só isto para abrir o seu painel. Você pode mudar tudo depois, em Perfil e metas.</p>
+      <form class="auth-form"><label>Data de nascimento<input required type="date" name="birthDate" autocomplete="bday" min="${oldestBirth()}" max="${window.CareData.today()}"></label>
+      <fieldset class="setup-sex"><legend>Sexo biológico</legend><div><label><input required type="radio" name="sex" value="female"><span>Feminino</span></label><label><input required type="radio" name="sex" value="male"><span>Masculino</span></label></div></fieldset>
+      <fieldset class="setup-goals"><legend>Suas metas por dia</legend><div><label>Passos<input required type="number" data-step="500" name="goalSteps" min="1" max="100000" step="1"></label>
+      <label>Sono (horas)<input required type="number" data-step="0.5" name="goalSleep" min="0" max="24" step="any"></label>
+      <label>Água (litros)<input required type="number" data-step="0.25" name="goalWater" min="0" max="20" step="any"></label></div><small>Os valores são um ponto de partida. Ajuste para a sua rotina.</small></fieldset>
+      <p class="auth-message" role="status" aria-live="polite"></p><button class="primary" type="submit">Abrir meu painel</button></form></div></div></section>`;
+    const form=main.querySelector('form'), status=form.querySelector('.auth-message'), fields=form.elements;
+    for(const key of ['goalSteps','goalSleep','goalWater']) fields[key].value=profile[key];
+    if(user.birthDate) fields.birthDate.value=user.birthDate;
+    if(user.sex) fields.sex.value=user.sex;
+    function preview() {
+      const twin=window.CareAvatar.describe({birthDate:fields.birthDate.validity.valid?fields.birthDate.value:'',sex:fields.sex.value});
+      const host=main.querySelector('[data-twin]'), text=main.querySelector('[data-twin-text]');
+      if(!twin) {
+        host.replaceChildren();
+        text.textContent='Escolha o sexo biológico para ele tomar forma.';
+        return;
+      }
+      text.textContent=twin.label+(twin.age===null?'. Agora informe a data de nascimento.':'. Ele ganha brilho conforme você registra seus dias.');
+      if(host.dataset.model===twin.model && host.firstChild) return;
+      const image=document.querySelector('#avatar-modelos').content.querySelector('[data-model="'+twin.model+'"]').cloneNode();
+      image.alt='';
+      host.dataset.model=twin.model;
+      host.replaceChildren(image);
+    }
+    form.oninput=preview;
+    preview();
+    form.onsubmit=async e=>{
+      e.preventDefault();
+      const button=form.querySelector('[type=submit]');
+      if(button.disabled) return;
+      const {birthDate,sex,...goals}=Object.fromEntries(new FormData(form));
+      button.disabled=true;form.dataset.busy='true';status.textContent='';
+      try {
+        await saveIdentity({birthDate,sex});
+        await window.CareData.saveProfile({name:profile.name,...goals});
+        if(form.isConnected) openApp();
+      } catch(error) {
+        status.textContent=error.message;status.classList.add('failed');
+      } finally {button.disabled=false;delete form.dataset.busy;}
+    };
+    main.querySelector('h1').focus({preventScroll:true});
+  }
   async function init(callbacks) {
     hooks=callbacks;
     if(!online) {hooks.ready();return;}
@@ -267,10 +335,9 @@
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)verify();});
     setInterval(verify,60000);
     const entryUrl=new URL(location.href);
-    const wantsDemo=entryUrl.searchParams.get('demo')==='1';
+    const wantsAccount=entryUrl.searchParams.has('criar'), wantsDemo=entryUrl.searchParams.get('demo')==='1';
+    if(entryUrl.search) history.replaceState(null,'',entryUrl.pathname+entryUrl.hash);
     function startDemo() {
-      entryUrl.searchParams.delete('demo');
-      history.replaceState(null,'',entryUrl.pathname+entryUrl.search+entryUrl.hash);
       lock('');
       document.querySelector('[data-test-login]').click();
     }
@@ -279,8 +346,9 @@
       if(wantsDemo) showDemoChoice(session.user.id,startDemo);
       else enter(session);
     } catch(error) {
-      if(wantsDemo && error.status===401) startDemo();
-      else lock(error.status===401?'':error.message);
+      if(wantsDemo && error.status===401) return startDemo();
+      lock(error.status===401?'':error.message);
+      if(wantsAccount && error.status===401) showAuth(true);
     }
   }
   async function download(id,name) {
@@ -289,5 +357,5 @@
     el.href=url;el.download=name;document.body.append(el);el.click();el.remove();
     setTimeout(()=>URL.revokeObjectURL(url),30000);
   }
-  window.EloAccount=Object.freeze({init,online,get user(){return user;},api:request,download,logout});
+  window.EloAccount=Object.freeze({init,online,get user(){return settingUp?null:user;},saveIdentity,oldestBirth,api:request,download,logout});
 })();

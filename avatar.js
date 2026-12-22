@@ -9,7 +9,24 @@
   let model = 'mulher';
   try { model = localStorage.getItem(preference) || model; } catch {}
 
-  function mount(host, {state, selectedDate, selected, onSelect}) {
+  // O sexo biológico define o modelo. Até 11 anos, vale o infantil.
+  function describe(person) {
+    if (!person?.sex) return null;
+    const male = person.sex === 'male';
+    const result = {model:male ? 'homem' : 'mulher', age:null, label:male ? 'Masculino' : 'Feminino'};
+    if (!person.birthDate) return result;
+    const now = new Date();
+    const [year,month,day] = person.birthDate.split('-').map(Number);
+    const age = now.getFullYear()-year-(now.getMonth()+1 < month || now.getMonth()+1 === month && now.getDate() < day ? 1 : 0);
+    if (age < 0) return result;
+    if (age < 12) result.model = 'crianca';
+    result.age = age;
+    result.label += ', '+(age === 0 ? 'menos de 1 ano' : age+(age === 1 ? ' ano' : ' anos'));
+    return result;
+  }
+
+  function mount(host, {state, selectedDate, selected, onSelect, person}) {
+    const own = describe(person);
     const images = document.querySelector('#avatar-modelos').content.querySelectorAll('img');
     const frame = document.createElement('div');
     frame.className = 'care-avatar';
@@ -19,7 +36,7 @@
     picker.className = 'av-model';
     picker.setAttribute('aria-label','Modelo do gêmeo digital');
     for (const image of images) picker.add(new Option(image.alt,image.dataset.model));
-    picker.value = model;
+    picker.value = own ? own.model : model;
     if (!picker.value) picker.selectedIndex = 0;
 
     function scan() {
@@ -41,7 +58,9 @@
       displayModel();
       scan();
     };
-    frame.append(portrait,picker);
+    frame.append(portrait);
+    // Na conta, o modelo vem do cadastro. A escolha livre fica só na apresentação.
+    if (!own) frame.append(picker);
     const record = state.records.find(day => day.date === selectedDate);
     let progress = 0;
     for (const {key,label,goal} of metrics) {
@@ -73,5 +92,5 @@
     observer.observe(frame);
     return () => {observer.disconnect();frame.remove();};
   }
-  window.CareAvatar = {mount};
+  window.CareAvatar = {mount, describe};
 })();

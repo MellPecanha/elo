@@ -62,6 +62,7 @@ dialog{color:var(--ink);padding:0;width:min(540px,calc(100% - 26px));max-height:
 #nav a{min-height:44px;font-size:15px;font-weight:600}
 .logout-action{min-height:44px}
 .section-title h2,.panel-title h2{letter-spacing:-.03em}
+.twin-person{margin-top:4px;font-size:14px;line-height:1.4;color:#c5d5bf}
 .twin-top{padding-bottom:14px;align-items:center}.twin-top h2{margin-top:0}
 .plot text{font-size:11px}
 @media(max-width:730px){#nav a{font-size:14px}}

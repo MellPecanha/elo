@@ -10,6 +10,7 @@
     clinical:'<path d="M4 5h6l2 2h8v13H4zM11 11v6m-3-3h6"/>', chat:'<path d="m3 11 9-8 9 8M5.5 9v11h13V9M10 20v-6h4v6"/>',
     exam:'<path d="M9 3h6M10 3v14a2 2 0 0 0 4 0V3M10 11h4"/>', surgery:'<rect x="4" y="4" width="16" height="16" rx="4.5"/><path d="M12 8v8m-4-4h8"/>',
     medication:'<rect x="2.5" y="8" width="19" height="8" rx="4" transform="rotate(-45 12 12)"/><path d="m9 9 6 6"/>', consultation:'<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4M9 15l2 2 4-4"/>',
+    vaccine:'<path d="m17 3 4 4M19 5l-3.5 3.5M11 5l8 8M17 11l-7.5 7.5H5.5v-4L13 7M5.5 18.5 2.5 21.5M9 11l2 2M12 8l2 2"/>',
     allergy:'<path d="M12 4 2.8 20h18.4zM12 10v4m0 3v.01"/>', note:'<path d="m4 16 12-12 4 4L8 20l-5 1zM14 6l4 4"/>', file:'<path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6m-6 4h4"/>',
     overview: '<rect x="3" y="3" width="7" height="7" rx="1.6"/><rect x="14" y="3" width="7" height="7" rx="1.6"/><rect x="3" y="14" width="7" height="7" rx="1.6"/><rect x="14" y="14" width="7" height="7" rx="1.6"/>',
     history: '<path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-5v6l4 2"/>',
@@ -30,7 +31,17 @@
     trophy:'<path d="M7 3h10v6a5 5 0 0 1-10 0zM7 5H3v2a5 5 0 0 0 5 5m9-7h4v2a5 5 0 0 1-5 5m-4 2v5m-4 2h8"/>',
     info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9h.01"/>',
     download:'<path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/>',
-    trash:'<path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15m-8 3v8m4-8v8"/>', edit:'<path d="m4 16 12-12 4 4L8 20l-5 1zM14 6l4 4"/>'
+    trash:'<path d="M4 6h16M9 6V3h6v3M6 6l1 15h10l1-15m-8 3v8m4-8v8"/>', edit:'<path d="m4 16 12-12 4 4L8 20l-5 1zM14 6l4 4"/>',
+    link:'<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3A4.5 4.5 0 0 0 13 4.6L11.6 6M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.4-1.4"/>',
+    share:'<circle cx="18" cy="5" r="2.6"/><circle cx="6" cy="12" r="2.6"/><circle cx="18" cy="19" r="2.6"/><path d="m8.4 10.7 7.2-4.3m-7.2 6.9 7.2 4.3"/>',
+    send:'<path d="M21 3 10 14M21 3l-7 18-4-7-7-4z"/>',
+    copy:'<rect x="8" y="8" width="13" height="13" rx="3"/><path d="M16 8V6a3 3 0 0 0-3-3H6a3 3 0 0 0-3 3v7a3 3 0 0 0 3 3h2"/>',
+    eye:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+    lock:'<rect x="4" y="10.5" width="16" height="10.5" rx="3"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5M12 15v2"/>',
+    clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+    message:'<path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.6L3 21l1.9-5.6A8.5 8.5 0 1 1 21 11.5Z"/>',
+    print:'<path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="7" y="14" width="10" height="7" rx="1"/>',
+    shield:'<path d="M12 3 4.5 6v5.5c0 4.6 3.1 8 7.5 9.5 4.4-1.5 7.5-4.9 7.5-9.5V6zM9 12l2 2 4-4"/>'
   };
   function icon(name, size = 18) {
     return '<svg aria-hidden="true" focusable="false" width="' + Number(size) + '" height="' + Number(size) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">' + (paths[name] || paths.leaf) + '</svg>';
@@ -112,18 +123,19 @@
   }
   function summary(s) {
     const rec = s.records.find(r=>r.date===date);
+    const twin = window.CareAvatar.describe(window.EloAccount.user);
     const timelineDates = [...new Set([...s.records.map(r=>r.date),date])].sort();
     const timeline = timelineDates.length>1 ? `<label class="twin-time" title="Percorrer as datas registradas"><input id="twin-timeline" type="range" min="0" max="${timelineDates.length-1}" value="${timelineDates.indexOf(date)}" aria-label="Linha do tempo do gêmeo digital" aria-valuetext="${dateLabel(date)}"><output>${dateLabel(date,{day:'2-digit',month:'2-digit'})}</output></label>` : '';
-    return `<div class="dashboard-grid"><section class="twin-panel"><div class="twin-top"><div><h2>Seu gêmeo digital</h2></div><span class="scan-symbol">${icon('twin',23)}</span></div><div id="avatar"></div><div class="twin-foot"><span>${icon('activity',15)} ${rec?'Brilho conforme as metas do dia':'Sem registro neste dia'}</span>${timeline}</div></section>${chart(s)}</div>
+    return `<div class="dashboard-grid"><section class="twin-panel"><div class="twin-top"><div><h2>Seu gêmeo digital</h2>${twin?'<p class="twin-person">'+esc(twin.label)+'</p>':''}</div><span class="scan-symbol">${icon('twin',23)}</span></div><div id="avatar"></div><div class="twin-foot"><span>${icon('activity',15)} ${rec?'Brilho conforme as metas do dia':'Sem registro neste dia'}</span>${timeline}</div></section>${chart(s)}</div>
     <section class="indicators"><div class="section-title"><h2>Indicadores do dia</h2><span>${dateLabel(date,{day:'numeric',month:'long'})}</span></div><div class="metric-grid">${metricCards(s,rec)}</div></section>`;
   }
-  const descriptions = { overview:'Veja como sono, passos, água e humor mudam ao longo dos dias.', history:'Consulte e corrija os dados de cada dia, compare períodos e exporte.', plan:'Missões, sugestões e lembretes para a sua rotina.', profile:'Como o Elo chama você e o que você quer alcançar por dia.' };
+  const descriptions = { overview:'Veja como sono, passos, água e humor mudam ao longo dos dias.', history:'Consulte e corrija os dados de cada dia, compare períodos e exporte.', plan:'Missões, sugestões e lembretes para a sua rotina.', profile:'Seus dados, o seu gêmeo digital e o que você quer alcançar por dia.' };
   function render() {
     if(window.EloAccount.online && !window.EloAccount.user) return;
     const r=route(), s=D.getState(), inHabits=window.EloAccount.online && habitTabs.includes(r);
     if (disposeAvatar) {disposeAvatar(); disposeAvatar=null;}
     header(r,s); document.title='Elo · '+(inHabits?'Hábitos · ':'')+names[r];
-    const sharing=window.EloAccount.online && ['history','clinical'].includes(r) && location.hash==='#'+r+'/compartilhar';
+    const sharing=window.EloAccount.online && ['history','clinical'].includes(r) && location.hash.split('/')[1]==='compartilhar';
     const title=sharing?'Compartilhar histórico':inHabits?'Hábitos':names[r];
     main.innerHTML=r==='chat' || (r==='clinical' && !sharing) ? '<div id="surface"></div>' : `<div class="page-head"><div><h1>${title}</h1><p>${sharing?'Quem receber o link consulta sem criar conta. Você escolhe o que mostrar e por quanto tempo.':descriptions[r]}</p></div>${r==='overview'?`<div class="head-actions"><label class="date-picker">${icon('calendar',16)}<span>${date===D.today()?'Hoje':dateLabel(date,{day:'2-digit',month:'short'})}</span>${icon('down',12)}<input type="date" id="view-date" aria-label="Data do painel" min="0001-02-01" value="${date}" max="${D.today()}"></label><button class="primary" id="add-record">${icon('plus',17)} Registrar dia</button></div>`:''}</div>${inHabits && !sharing?`<nav class="tabs" aria-label="Seções de hábitos">${habitTabs.map(k=>`<a href="#${k}" ${r===k?'aria-current="page"':''}>${names[k]}</a>`).join('')}</nav>`:''}<div id="surface"></div>`;
     if(!window.EloAccount.online){
@@ -134,10 +146,10 @@
     }
     const host=document.querySelector('#surface');
     if(sharing){
-      window.EloShare.render(host,r);
+      window.EloShare.render(host,r,{recordId:location.hash.split('/')[2]});
     }else if(r==='overview'){
       host.innerHTML=summary(s);
-      disposeAvatar=window.CareAvatar.mount(document.querySelector('#avatar'),{state:s,selectedDate:date,selected:metric,onSelect:selectMetric});
+      disposeAvatar=window.CareAvatar.mount(document.querySelector('#avatar'),{state:s,selectedDate:date,selected:metric,onSelect:selectMetric,person:window.EloAccount.user});
       document.querySelector('#add-record').onclick=()=>openRecord(date);
       const timeline=document.querySelector('#twin-timeline');
       if(timeline){
@@ -150,7 +162,8 @@
       host.querySelectorAll('[data-metric]').forEach(btn=>btn.onclick=()=>selectMetric(btn.dataset.metric,btn.classList.contains('metric-card')?'tile':'tab'));
     }else if(r==='clinical'){
       const [, sourceId, fileId]=location.hash.split('/');
-      window.EloClinic.render(host,{sourceId,fileId});
+      if(sourceId==='vida') window.EloLife.render(host);
+      else window.EloClinic.render(host,{sourceId,fileId});
     }else if(r==='chat') window.EloChat.render(host);
     else window.CareViews.render(r,host);
     if (lastRoute!==r) { host.classList.add('entering'); }
@@ -169,9 +182,9 @@
     dialogTrigger = document.activeElement;
     dialog.innerHTML = `<form id="record-form"><div class="dialog-head"><div><h2 id="record-title">Registro diário</h2><p id="record-hint"></p></div><button type="button" class="close-btn" aria-label="Fechar registro">${icon('close')}</button></div>
       <label class="field">Data do registro<input name="date" type="date" required min="0001-01-01" max="${D.today()}" value="${esc(initial)}"></label>
-      <div class="fields"><label class="field">Passos<input name="steps" type="number" min="0" max="100000" step="1" placeholder="Ex. 6000" required></label>
-      <label class="field">Sono (horas)<input name="sleep" type="number" min="0" max="24" step="any" placeholder="Ex. 7,5" required></label>
-      <label class="field">Água (litros)<input name="water" type="number" min="0" max="20" step="any" placeholder="Ex. 1,5" required></label></div>
+      <div class="fields"><label class="field">Passos<input name="steps" type="number" data-step="500" min="0" max="100000" step="1" placeholder="Ex. 6000" required></label>
+      <label class="field">Sono (horas)<input name="sleep" type="number" data-step="0.5" min="0" max="24" step="any" placeholder="Ex. 7,5" required></label>
+      <label class="field">Água (litros)<input name="water" type="number" data-step="0.25" min="0" max="20" step="any" placeholder="Ex. 1,5" required></label></div>
       <label class="field">Frequência cardíaca (bpm, opcional)<input name="pulse" type="number" min="1" max="999" step="1" placeholder="Valor observado"></label>
       <fieldset class="mood-field"><legend>Como foi seu humor?</legend><div class="mood-options">${moodLabels.slice(1).map((m,i)=>`<label><input name="mood" type="radio" value="${i+1}" required><span>${i+1}</span><small>${m}</small></label>`).join('')}</div></fieldset>
       <p class="form-error" role="alert"></p><div class="dialog-foot"><button type="button" class="secondary" data-cancel>Cancelar</button><button class="primary" type="submit">${icon('check',16)} Salvar registro</button></div></form>`;

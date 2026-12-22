@@ -160,12 +160,14 @@
     };
   }
   function renderProfile(host, state) {
-    const p = state.profile;
+    const p = state.profile, person = window.EloAccount?.user;
     host.innerHTML = `<div class="rv-cols"><section class="rv-panel"><header class="rv-panel-head"><div><h2>Seu perfil</h2><p>O Elo usa suas metas para acompanhar seu progresso.</p></div><span class="rv-glyph">${icon('person')}</span></header>
       <form class="rv-form rv-profile-form"><label>Como quer ser chamado?<input name="name" value="${escape(p.name)}" autocomplete="given-name" maxlength="60" required></label>
-      <fieldset><legend>Metas diárias</legend><div class="rv-goals"><label>Passos<input type="number" name="goalSteps" value="${escape(p.goalSteps)}" required min="1" max="100000" step="1"></label>
-      <label>Sono (horas)<input type="number" name="goalSleep" value="${escape(p.goalSleep)}" required min="0" max="24" step="any"></label>
-      <label>Água (litros)<input type="number" name="goalWater" value="${escape(p.goalWater)}" required min="0" max="20" step="any"></label></div></fieldset><p class="rv-error" role="alert"></p><button class="rv-btn rv-primary">Salvar alterações</button></form></section>
+      ${person ? `<div class="rv-person"><label>Data de nascimento<input type="date" name="birthDate" value="${escape(person.birthDate)}" min="${window.EloAccount.oldestBirth()}" max="${data().today()}" autocomplete="bday" required></label>
+      <label>Sexo biológico<select name="sex" required><option value="female" ${person.sex==='female'?'selected':''}>Feminino</option><option value="male" ${person.sex==='male'?'selected':''}>Masculino</option></select></label></div><p class="rv-person-note">Esses dois dados definem o seu gêmeo digital.</p>` : ''}
+      <fieldset><legend>Metas diárias</legend><div class="rv-goals"><label>Passos<input type="number" data-step="500" name="goalSteps" value="${escape(p.goalSteps)}" required min="1" max="100000" step="1"></label>
+      <label>Sono (horas)<input type="number" data-step="0.5" name="goalSleep" value="${escape(p.goalSleep)}" required min="0" max="24" step="any"></label>
+      <label>Água (litros)<input type="number" data-step="0.25" name="goalWater" value="${escape(p.goalWater)}" required min="0" max="20" step="any"></label></div></fieldset><p class="rv-error" role="alert"></p><button class="rv-btn rv-primary">Salvar alterações</button></form></section>
       <section class="rv-panel rv-data-panel"><header class="rv-panel-head"><div><h2>${p.demo ? 'Dados de demonstração' : 'Seus dados'}</h2><p>${p.demo ? 'Você está explorando o Elo com um histórico fictício.' : 'Onde ficam e como levar com você.'}</p></div></header>
       <div class="rv-data-body"><p>${window.EloAccount?.online?'Os registros ficam vinculados à sua conta.':'Os registros ficam neste navegador.'} Para guardar uma cópia dos hábitos, exporte o CSV em <a href="#history">Registros</a>.</p>${window.EloAccount?.online?'<div class="rv-data-links"><a class="rv-btn" href="#clinical/compartilhar">Compartilhar histórico</a><a class="rv-btn" href="#clinical">Abrir prontuário</a></div>':''}
       ${p.demo ? `<details class="rv-reset"><summary class="rv-btn">Começar meu histórico ${icon('arrow')}</summary><div><h3>Iniciar um histórico vazio?</h3><p>Isso apaga os registros, as missões concluídas e os lembretes desta demonstração. Seu nome e as metas preenchidas serão usados no novo perfil.</p><button class="rv-btn rv-primary" data-rv="confirm">Confirmar e começar</button><button class="rv-btn" data-rv="cancel">Cancelar</button></div></details>` : ''}</div></section></div>`;
@@ -174,7 +176,9 @@
       if (!form.reportValidity()) return;
       const values = Object.fromEntries(new FormData(form));
       ['goalSteps','goalSleep','goalWater'].forEach(k => { values[k] = Number(values[k]); });
-      try { if(fresh) await data().startFresh(values); else await data().saveProfile(values); if(!host.isConnected)return; ui().refresh(); ui().toast(fresh ? 'Seu histórico pessoal está pronto.' : 'Perfil atualizado.'); }
+      const {birthDate, sex} = values;
+      delete values.birthDate; delete values.sex;
+      try { if(person) await window.EloAccount.saveIdentity({birthDate,sex}); if(fresh) await data().startFresh(values); else await data().saveProfile(values); if(!host.isConnected)return; ui().refresh(); ui().toast(fresh ? 'Seu histórico pessoal está pronto.' : 'Perfil atualizado.'); }
       catch(error) { form.querySelector('.rv-error').textContent = error.message; }
     };
     form.onsubmit = e => { e.preventDefault(); save(false); };
