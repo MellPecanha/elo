@@ -1,19 +1,21 @@
 (() => {
   'use strict';
-  const categories = {exam:'Exame', surgery:'Cirurgia', medication:'Medicamento', consultation:'Consulta', allergy:'Alergia', note:'Nota clínica'};
+  const categories = {exam:'Exame', surgery:'Cirurgia', medication:'Medicamento', consultation:'Consulta', vaccine:'Vacina', allergy:'Alergia', note:'Nota clínica'};
   const statuses = {recorded:'Registrado', pending:'Pendente', active:'Em acompanhamento', finished:'Concluído'};
   const guidance = {
     exam:'Copie do laudo o laboratório, a data e os resultados com as unidades.',
     surgery:'Registre o procedimento, o hospital, a equipe e a origem dessas informações.',
     medication:'Transcreva o nome, a dose, a frequência e o prescritor conforme a receita.',
     consultation:'Informe a especialidade, o profissional e o que consta no registro da consulta.',
+    vaccine:'Informe a vacina, a dose e o local, conforme a caderneta ou o comprovante. O lote ajuda, se constar.',
     allergy:'Descreva o que foi relatado e indique quem forneceu a informação.',
     note:'Identifique a origem da informação, como um documento, um profissional ou seu próprio relato.'
   };
   const types = {pdf:'application/pdf', png:'image/png', jpg:'image/jpeg', jpeg:'image/jpeg', txt:'text/plain'};
   const html = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
   const plural = (n,one,many) => n+' '+(n===1?one:many);
-  const scheduled = r => r.status==='pending' && r.date>window.CareData.today() && ['exam','surgery','consultation'].includes(r.type);
+  const scheduled = r => r.status==='pending' && r.date>window.CareData.today() && ['exam','surgery','consultation','vaccine'].includes(r.type);
+  const tabs = current => `<nav class="tabs" aria-label="Seções do prontuário">${[['','Registros'],['vida','Linha da vida']].map(([key,label])=>`<a href="#clinical${key&&'/'+key}" ${key===current?'aria-current="page"':''}>${label}</a>`).join('')}</nav>`;
   const options = (map,selected) => Object.entries(map).map(([k,label]) => `<option value="${k}" ${k===selected?'selected':''}>${html(label)}</option>`).join('');
   const normalize = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
   const dateLabel = iso => new Date(iso+'T12:00:00').toLocaleDateString('pt-BR',{day:'2-digit',month:'short',year:'numeric'});
@@ -59,7 +61,8 @@
     const page=document.createElement('section');
     page.className='clinic';
     host.replaceChildren(page);
-    const fromHome=sourceId==='novo-exame';
+    // 'novo' vem da linha da vida, sem data preenchida: o fato pode ser de qualquer época.
+    const fromLife=sourceId==='novo', fromHome=fromLife || sourceId==='novo-exame';
     let records=[], opened=fromHome||sourceId==null?null:String(sourceId);
     let query='', category='', status='', focusedFile=fileId;
     const ui=window.CareUI, api=window.EloAccount.api;
@@ -92,6 +95,7 @@
       const kinds=Object.keys(categories).filter(key=>records.some(r=>r.type===key));
       const documents=records.reduce((sum,r)=>sum+r.attachments.length,0);
       page.innerHTML=`<header class="page-head"><div><h1>Prontuário</h1><p>${records.length?plural(records.length,'registro','registros')+' e '+plural(documents,'documento guardado','documentos guardados')+'.':'Exames, consultas e receitas em ordem de data.'}</p></div><div class="head-actions"><a class="secondary" href="#clinical/compartilhar">Compartilhar histórico</a><button class="primary" data-new>${ui.icon('plus',17)} Novo registro</button></div></header>
+        ${tabs('')}
         ${records.length?`<div class="cl-tools"><label class="cl-search">${ui.icon('search',20)}<input type="search" aria-label="Buscar no prontuário" placeholder="Buscar por título, anotação ou arquivo" value="${html(query)}" data-query></label><label class="cl-situation"><select data-status aria-label="Situação"><option value="">Todas as situações</option>${options(statuses,status)}</select></label></div>
         <div class="cl-chips" role="group" aria-label="Categoria">${[['','Tudo'],...kinds.map(key=>[key,categories[key]])].map(([key,label])=>`<button type="button" data-category="${key}" aria-pressed="${category===key}">${key?ui.icon(key,17):''}${html(label)}</button>`).join('')}</div>`:''}
         <p class="cl-count ec-sr" aria-live="polite"></p><div class="cl-list"></div>`;
@@ -117,7 +121,7 @@
       list.onclick=null;
       if(!visible.length) {
         list.innerHTML=records.length?'<div class="cl-empty"><h2>Nenhum registro encontrado</h2><p>Tente outra palavra ou mude os filtros.</p><button class="secondary" data-clear>Limpar filtros</button></div>'
-          :`<div class="cl-empty"><span class="home-icon">${ui.icon('file',24)}</span><h2>Seu histórico começa aqui</h2><p>Guarde um exame, uma consulta, uma receita ou uma alergia. O Elo organiza por data e encontra depois para você.</p><button class="primary" data-first>Guardar primeiro registro</button></div>`;
+          :`<div class="cl-empty"><span class="home-icon">${ui.icon('file',24)}</span><h2>Seu histórico começa aqui</h2><p>Guarde um exame, uma consulta, uma vacina ou uma receita. O Elo organiza por data e encontra depois para você.</p><button class="primary" data-first>Guardar primeiro registro</button></div>`;
         if(records.length)list.querySelector('[data-clear]').onclick=()=>{query=category=status='';showList();page.querySelector('[data-query]').focus();};
         else list.querySelector('[data-first]').onclick=()=>edit();
         return;
@@ -125,15 +129,15 @@
       const year=window.CareData.today().slice(0,4);
       const row=r=>{
         const i=visible.indexOf(r), selected=String(r.id)===opened, when=new Date(r.date+'T12:00:00');
-        const month=when.toLocaleDateString('pt-BR',{month:'short'}).replace('.','')+(r.date.startsWith(year)?'':' '+r.date.slice(0,4));
+        const month=r.approximate?'aprox.':when.toLocaleDateString('pt-BR',{month:'short'}).replace('.','')+(r.date.startsWith(year)?'':' '+r.date.slice(0,4));
         const facts=[categories[r.type],r.attachments.length?plural(r.attachments.length,'anexo','anexos'):''].filter(Boolean).join(' · ');
-        return `<article class="cl-entry"><button type="button" class="cl-row" data-open="${html(r.id)}" aria-expanded="${selected}" aria-controls="cl-body-${i}"><time datetime="${html(r.date)}"><b>${when.getDate()}</b>${html(month)}</time><span class="home-icon">${ui.icon(r.type,21)}</span><span class="cl-description"><strong>${html(r.title)}</strong><small>${html(facts)}</small></span><span class="cl-status cl-${scheduled(r)?'scheduled':html(r.status)}">${scheduled(r)?'Agendado':html(statuses[r.status])}</span><span class="cl-chevron">${ui.icon(selected?'down':'right',17)}</span></button>
+        return `<article class="cl-entry"><button type="button" class="cl-row" data-open="${html(r.id)}" aria-expanded="${selected}" aria-controls="cl-body-${i}"><time datetime="${html(r.date)}"><b${r.approximate?' class="year"':''}>${r.approximate?r.date.slice(0,4):when.getDate()}</b>${html(month)}</time><span class="home-icon">${ui.icon(r.type,21)}</span><span class="cl-description"><strong>${html(r.title)}</strong><small>${html(facts)}</small></span><span class="cl-status cl-${scheduled(r)?'scheduled':html(r.status)}">${scheduled(r)?'Agendado':html(statuses[r.status])}</span><span class="cl-chevron">${ui.icon(selected?'down':'right',17)}</span></button>
           <div id="cl-body-${i}" class="cl-detail" ${selected?'':'hidden'}>${selected?detail(r):''}</div></article>`;
       };
       // O que ainda vai acontecer vem primeiro, do mais próximo ao mais distante.
       const groups=[['Agendados',visible.filter(scheduled).reverse()]];
       for(const r of visible.filter(item=>!scheduled(item))){
-        const label=new Date(r.date+'T12:00:00').toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+        const label=r.approximate?'Por volta de '+r.date.slice(0,4):new Date(r.date+'T12:00:00').toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
         if(groups.at(-1)[0]!==label) groups.push([label,[]]);
         groups.at(-1)[1].push(r);
       }
@@ -186,7 +190,7 @@
       };
     }
     function detail(r) {
-      const compare=r.type==='exam' && r.attachments.some(a=>a.review?.status==='compatible');
+      const compare=r.type==='exam' && !r.approximate && r.attachments.some(a=>a.review?.status==='compatible');
       const files=r.attachments.map((a,i)=>`<li data-file-id="${html(a.id)}" tabindex="-1" aria-label="${html(a.name)}">
         <div class="cl-file-head"><span class="home-icon">${ui.icon('file',21)}</span><div><strong>${html(a.name)}</strong><small>${fileSize(a.size)}</small></div><button class="secondary" data-download="${i}" aria-label="Baixar ${html(a.name)}">${ui.icon('download',16)} Baixar</button></div>
         ${r.type==='exam'?reviewPanel(a.review)+acceptancePanel(a,i):''}
@@ -195,17 +199,17 @@
       return `<h3>Anotações e origem</h3><p class="cl-notes">${html(r.notes || 'Nenhuma anotação informada.')}</p>
         ${compare?`<a class="primary cl-compare" href="#chat/comparar/${encodeURIComponent(r.id)}">Comparar com meu exame anterior</a>`:''}
         <h3>Documentos</h3>${files?`<ul class="cl-files">${files}</ul>`:'<p>Nenhum anexo.</p>'}
-        <div class="cl-actions"><button class="secondary" data-edit>${ui.icon('edit',16)} Editar registro</button><button class="cl-text" data-delete>Excluir registro</button></div><div class="cl-confirm" hidden><p>Excluir este registro e todos os anexos? Não será possível recuperar.</p><button class="secondary" data-cancel>Cancelar</button><button class="cl-danger" data-confirm>Confirmar exclusão</button></div>`;
+        <div class="cl-actions"><button class="secondary" data-edit>${ui.icon('edit',16)} Editar registro</button><a class="secondary" href="#clinical/compartilhar/${html(r.id)}">Compartilhar</a><button class="cl-text" data-delete>Excluir registro</button></div><div class="cl-confirm" hidden><p>Excluir este registro e todos os anexos? Não será possível recuperar.</p><button class="secondary" data-cancel>Cancelar</button><button class="cl-danger" data-confirm>Confirmar exclusão</button></div>`;
     }
     function edit(record,correctionIndex) {
-      const original=record || {type:'exam',title:'',date:window.CareData.today(),status:'recorded',notes:'',attachments:[]};
+      const original=record || {type:'exam',title:'',date:fromLife?'':window.CareData.today(),approximate:fileId==='aproximada',status:'recorded',notes:'',attachments:[]};
       const attachments=original.attachments.map(a=>({...a}));
       let replacementTarget;
       page.innerHTML=`<header class="page-head"><div><h1>${record?'Editar registro':'Novo registro'}</h1><p>${record?'Atualize as informações ou corrija os documentos.':'Escolha o tipo, dê um título e anexe o documento, se tiver.'}</p></div></header>
         <form class="cl-form"><fieldset class="cl-fields">
         <div class="cl-form-main"><fieldset class="cl-types"><legend>O que você quer guardar?</legend>${Object.entries(categories).map(([key,label])=>`<label><input type="radio" name="type" value="${key}" ${key===original.type?'checked':''}><span>${ui.icon(key,22)}${html(label)}</span></label>`).join('')}</fieldset>
         <label>Título<input name="title" required maxlength="180" placeholder="Ex. Hemograma de acompanhamento" value="${html(original.title)}"></label>
-        <div class="cl-fields-row"><label>Data<input type="date" name="date" value="${html(original.date)}" required></label><label>Situação<select name="status">${options({...statuses,pending:'Agendado ou pendente'},original.status)}</select></label></div>
+        <div class="cl-fields-row"><div class="cl-when"><label data-exact>Data<input type="date" name="date" value="${original.approximate?'':html(original.date)}"></label><label data-year>Ano aproximado<input type="text" name="year" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" title="Informe o ano com quatro números." placeholder="Ex. 1995" autocomplete="off" value="${original.approximate?html(original.date.slice(0,4)):''}"></label><label class="cl-approximate"><input type="checkbox" name="approximate" ${original.approximate?'checked':''}><span>Só sei o ano</span></label></div><label>Situação<select name="status">${options({...statuses,pending:'Agendado ou pendente'},original.status)}</select></label></div>
         <label>Anotações e origem <small class="cl-guidance">${html(guidance[original.type])}</small><textarea name="notes" maxlength="20000" rows="5">${html(original.notes)}</textarea></label></div>
         <div class="cl-form-files"><h2>Documentos</h2>
         <div class="cl-drop">${ui.icon('upload',28)}<strong>Escolha ou arraste um arquivo</strong><small id="cl-drop-help">PDF, PNG, JPEG ou TXT. Até 3 arquivos de 4 MiB.</small><input type="file" name="files" multiple accept=".pdf,.png,.jpg,.jpeg,.txt" aria-label="Adicionar documentos" aria-describedby="cl-drop-help"></div><input type="file" name="replacement" accept=".pdf,.png,.jpg,.jpeg,.txt" hidden>
@@ -221,6 +225,17 @@
         // Um evento futuro começa como agendado, até a pessoa escolher outra situação.
         if(!statusChosen) fields.status.value=fields.date.value>window.CareData.today()?'pending':'recorded';
       };
+      const chooseDate=()=>{
+        const approximate=fields.approximate.checked;
+        form.querySelector('[data-exact]').hidden=approximate;form.querySelector('[data-year]').hidden=!approximate;
+        fields.date.required=!approximate;fields.year.required=approximate;
+      };
+      fields.approximate.onchange=()=>{
+        if(fields.approximate.checked && !fields.year.value) fields.year.value=fields.date.value.slice(0,4);
+        chooseDate();
+        if(fields.approximate.checked) fields.year.focus();
+      };
+      chooseDate();
       form.querySelector('.cl-types').onchange=()=>{
         page.querySelector('.cl-guidance').textContent=guidance[fields.type.value];
         showFiles();if(fields.type.value==='exam')attachments.forEach(checkFile);
@@ -280,6 +295,7 @@
       fields.files.onchange=()=>selectFiles(fields.files);
       fields.replacement.onchange=()=>selectFiles(fields.replacement,replacementTarget);
       page.querySelector('[data-back]').onclick=()=>{
+        if(fromLife){location.hash='clinical/vida';return;}
         if(fromHome)history.replaceState(null,'','#clinical');
         showList();
         (page.querySelector(`[data-correct="${correctionIndex}"]`) || page.querySelector('[data-edit]') || page.querySelector('[data-new]')).focus();
@@ -288,7 +304,7 @@
         e.preventDefault();
         const fieldset=form.querySelector('.cl-fields');
         if(fieldset.disabled || form.querySelector('[type=submit]').disabled)return;
-        const body={type:fields.type.value,title:fields.title.value.trim(),date:fields.date.value,status:fields.status.value,notes:fields.notes.value.trim()};
+        const body={type:fields.type.value,title:fields.title.value.trim(),date:fields.approximate.checked?fields.year.value+'-01-01':fields.date.value,approximate:fields.approximate.checked,status:fields.status.value,notes:fields.notes.value.trim()};
         if(!body.title){error.textContent='Informe um título para o registro.';fields.title.focus();return;}
         fieldset.disabled=true;error.textContent='';const submit=form.querySelector('[type=submit]');submit.textContent='Salvando…';
         try{
@@ -307,5 +323,5 @@
     await reload();
     if(fromHome && page.isConnected && page.querySelector('[data-new]'))edit();
   }
-  window.EloClinic=Object.freeze({render,openSource:id=>{location.hash='clinical/'+encodeURIComponent(id);}});
+  window.EloClinic=Object.freeze({render,tabs,categories,statuses,scheduled,openSource:id=>{location.hash='clinical/'+encodeURIComponent(id);}});
 })();

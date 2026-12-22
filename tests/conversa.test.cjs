@@ -125,3 +125,13 @@ test('segue do laudo pendente para o local do exame e aceita mudar de assunto',(
   assert.deepEqual(report.sources.map(s=>s.fileId),['f1']);
   assert.doesNotMatch(report.message,/normal|saudável/);
 });
+
+test('encontra vacinas e trata a data aproximada como ano',()=>{
+  const base={status:'finished',notes:'Caderneta de vacinação.',attachments:[]};
+  const list=[{...base,id:'v1',type:'vaccine',title:'Febre amarela',date:'2018-01-27'},{...base,id:'v2',type:'vaccine',title:'Hepatite B',date:'1995-01-01',approximate:true},{...base,id:'c1',type:'consultation',title:'Retorno',date:'2020-01-01'}];
+  assert.deepEqual(answer('Quais vacinas tenho?',list).sources.map(s=>s.id),['v1','v2']);
+  assert.match(answer('Qual a data da vacina hepatite?',list).message,/é 1995 \(data aproximada\)/);
+  assert.equal(answer('Vacinas de janeiro',list).sources.length,1);
+  assert.deepEqual(answer('Quando tive hepatite?',list).sources.map(s=>s.id),['v2']);
+  assert.match(answer('Comparar',[{...list[1],type:'exam'}],[],'v2').message,/só tem o ano/);
+});

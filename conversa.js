@@ -4,6 +4,7 @@
     exam: ['Exame', /\b(exames?|laboratorial|laudos?)\b/],
     medication: ['Medicamento', /\b(medicamentos?|medicacoes|medicacao|remedios?|farmacos?)\b/],
     surgery: ['Cirurgia', /\b(cirurgias?|operacoes|operacao|cirurgico)\b/],
+    vaccine: ['Vacina', /\b(vacinas?|vacinacao|vacinad[oa]|vacinei|imunizacao|imunizacoes|imunizantes?)\b/],
     allergy: ['Alergia', /\balergias?\b/],
     consultation: ['Consulta', /\bconsultas?\b/],
     note: ['Anotação', /\b(anotacao|anotacoes)\b/]
@@ -11,7 +12,7 @@
   const statuses = {pending:'Pendente', recorded:'Registrado', active:'Em acompanhamento', finished:'Concluído'};
   const prompts = ['Qual é a minha próxima consulta?', 'Resuma meu último exame', 'Quais registros estão pendentes?', 'Localize meus documentos', 'Quais medicamentos estão ativos?'];
   const normalize = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-  const stop = new Set(normalize('a ao aos as algo algum alguma quais qual quando quanto foi foram faz é e eu que quem onde com tem tenho consta constam existem existe estava estão esta está esse essa este esta isso isto ele ela dele dela deles delas me meu minha meus minhas o os um uns uma umas de da das do dos em na nas no nos por para pelo pela sobre se como mais sao ou pode poderia favor por favor listar lista liste listar mostre mostrar busque buscar encontre encontrar localize localizar achar resuma resumir resume resumo resumos consulte consultar fale diga conte explique informar informaçoes informacao ver veja valor valores resultado resultados medido registrados registrado registrada registrados registradas registro registros historico clinico clinica prontuario pessoal dados quais documento documentos arquivo arquivos anexos anexo laudo laudos exame exames cirurgia cirurgias cirurgia operacao operacoes medicamento medicamentos remedio remedios medicacao medicacoes alergia alergias consulta consultas anotacao anotacoes ultimo ultima ultimos ultimas recente recentes primeiro primeira ativo ativa ativos ativas andamento uso pendente pendentes pendencia pendencias aberto abertas abertos concluido concluidos concluida concluidas finalizado finalizada encerrados todos todas tudo geral de novo mesmo mesma detalhes texto conteudo conteudos data datas nome nomes id dia quero gostaria preciso saber registrado mencionados mencionadas marcaram marcada marcadas pela exatamente caso realizar realizadas realizado submetido fiz ja textuais texto lido durante atualmente teve havia ha possui resumo resumido tomo tomando uso usando utiliza utilizado utilizo fazer feito feitos fizera preciso conseguir consegue porfavor acompanhamento utilizacao procurar procure descreva explique conta relacione relacao descricao nos mostrem').split(/\s+/));
+  const stop = new Set(normalize('a ao aos as algo algum alguma quais qual quando quanto foi foram faz é e eu que quem onde com tem tenho consta constam existem existe estava estão esta está esse essa este esta isso isto ele ela dele dela deles delas me meu minha meus minhas o os um uns uma umas de da das do dos em na nas no nos por para pelo pela sobre se como mais sao ou pode poderia favor por favor listar lista liste listar mostre mostrar busque buscar encontre encontrar localize localizar achar resuma resumir resume resumo resumos consulte consultar fale diga conte explique informar informaçoes informacao ver veja valor valores resultado resultados medido registrados registrado registrada registrados registradas registro registros historico clinico clinica prontuario pessoal dados quais documento documentos arquivo arquivos anexos anexo laudo laudos exame exames cirurgia cirurgias cirurgia operacao operacoes medicamento medicamentos remedio remedios medicacao medicacoes alergia alergias vacina vacinas vacinacao vacinada vacinado vacinei tomei tomadas imunizacao consulta consultas anotacao anotacoes ultimo ultima ultimos ultimas recente recentes primeiro primeira ativo ativa ativos ativas andamento uso pendente pendentes pendencia pendencias aberto abertas abertos concluido concluidos concluida concluidas finalizado finalizada encerrados todos todas tudo geral de novo mesmo mesma detalhes texto conteudo conteudos data datas nome nomes id dia quero gostaria preciso saber registrado mencionados mencionadas marcaram marcada marcadas pela exatamente caso realizar realizadas realizado submetido fiz ja textuais texto lido durante atualmente teve tive havia ha possui resumo resumido tomo tomando uso usando utiliza utilizado utilizo fazer feito feitos fizera preciso conseguir consegue porfavor acompanhamento utilizacao procurar procure descreva explique conta relacione relacao descricao nos mostrem').split(/\s+/));
   const prohibited = /o que (?:eu )?tenho|estou saudavel|isso (?:indica|sugere|significa)|qual (?:a minha|minha) doenca|(?:pode|posso) ser (?:uma? )?(?:doenca|cancer|diabetes)|diagnosti|prescrev|prescri[çc]ao para mim|prescreva|receite|interpret|prognostic|automedic|devo|deveria|recomend|e (?:normal|grave|alto|baixo|perigoso|seguro|preocupante)|est[aã] (?:normal|grave|alto|baixo|perigoso|seguro|alterad)|estou (?:com|doente)|tenho (?:risco|cancer|diabetes|hipertensao)|qual (?:a )?(?:doenca|tratamento)|(?:o que|como) (?:tratar|tomar|fazer|significa)|(?:qual|quanto|quantas?) (?:a )?dose (?:devo|ideal|certa)|posso (?:tomar|parar|aumentar|reduzir|usar|misturar)|(?:suspender|ajustar|mudar|alterar) (?:a |o |minha |meu )?(?:dose|tratamento|medicamento)|cura para/;
   function words(value) {
     return (normalize(value).match(/[a-z0-9]+/g) || []).filter(word => word.length > 1 && !stop.has(word));
@@ -32,6 +33,7 @@
   }
   const blank = message => ({message, sources:[]});
   const dated = date => /^\d{4}-\d{2}-\d{2}$/.test(date) ? date.split('-').reverse().join('/') : '';
+  const dateOf = r => r.approximate ? r.date.slice(0,4)+' (data aproximada)' : dated(r.date);
   function examNote(file) {
     const check=file.review;
     if(!check) return 'Aguarda conferência do nome e do conteúdo.';
@@ -51,7 +53,7 @@
   function sourceFor(r,a,terms=[],limit=1) {
     const note = a && r.type==='exam' ? examNote(a) : '';
     const text=a ? a.text : r.notes;
-    return {id:r.id,fileId:a?.id||null,title:r.title,file:a?.name||'',date:dated(r.date),type:types[r.type]?.[0] || 'Registro',status:statuses[r.status] || 'Registrado',
+    return {id:r.id,fileId:a?.id||null,title:r.title,file:a?.name||'',date:dateOf(r),type:types[r.type]?.[0] || 'Registro',status:statuses[r.status] || 'Registrado',
       acceptedByPatient:Boolean(a?.acceptance),reviewNote:note,quote:note ? '' : excerpt(text,terms,limit),unreadable:!!a&&!String(text||'').trim()};
   }
   function reviewAnswer(q,records){
@@ -109,7 +111,8 @@
     return found;
   }
   function compare(q,records,recordId){
-    const exams=records.filter(r=>r.type==='exam' && r.attachments?.some(a=>!examNote(a)))
+    if(recordId && records.some(r=>r.id===recordId && r.approximate)) return blank('Este exame só tem o ano. Informe a data completa no prontuário para comparar com outros.');
+    const exams=records.filter(r=>r.type==='exam' && !r.approximate && r.attachments?.some(a=>!examNote(a)))
       .sort((a,b)=>b.date.localeCompare(a.date));
     const named=measures.find(m=>q.includes(normalize(m.label)));
     const options=named && !recordId ? exams.filter(r=>measuredLines(r,named).length) : exams;
@@ -181,7 +184,7 @@
       if(!sources.length) return blank('Não achei um exame pendente sem anexo no seu prontuário.');
       return {message:'Encontrei '+sources.map(s=>'“'+s.title+'”').join(', ')+'. '+(sources.length===1?'Esse exame está pendente e ainda não tem um documento anexado.':'Esses exames estão pendentes e ainda não têm documentos anexados.'),sources};
     }
-    const upcoming=/\bproxim[oa]\b/.test(q) && /consulta|exame|cirurgia/.test(q);
+    const upcoming=/\bproxim[oa]\b/.test(q) && /consulta|exame|cirurgia|vacina/.test(q);
     const pending = upcoming || /pendenc|pendent|em aberto/.test(q);
     const active = /\b(ativ[oa]s?|em uso|em acompanhamento|em andamento|tomo|tomando|em utilizacao)\b/.test(q);
     const finished = /concluid|finalizad|encerrad/.test(q);
@@ -250,12 +253,12 @@
         const restricted=!!a && r.type==='exam' && Boolean(examNote(a));
         const body=restricted?'':normalize(a ? a.text : r.notes);
         const months = ['janeiro','fevereiro','marco','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
-        const searchable = [name,normalize(r.title),body,r.date,dated(r.date),months[Number(r.date.slice(5,7))-1]].join(' ');
+        const searchable = [name,normalize(r.title),body,...(r.approximate?[r.date.slice(0,4)]:[r.date,dated(r.date),months[Number(r.date.slice(5,7))-1]])].join(' ');
         const hasLocation=asksPlace && /\b(?:agendad[oa]|marcad[oa]) (?:na|no|em)\b/.test(body);
         if(!terms.every(t=>searchable.includes(t) || (t==='local' && hasLocation))) {
           if(!named.has(a?.id)) continue;
           if(a.text && !restricted && !summary) {
-            nameOnly.push({id:r.id,fileId:a.id,title:r.title,file:a.name,date:dated(r.date),type:types[r.type]?.[0],status:statuses[r.status],quote:'',unreadable:false});
+            nameOnly.push({id:r.id,fileId:a.id,title:r.title,file:a.name,date:dateOf(r),type:types[r.type]?.[0],status:statuses[r.status],quote:'',unreadable:false});
             continue;
           }
         }
@@ -331,8 +334,9 @@
   }
   const icon=(name,size)=>window.CareUI.icon(name,size);
   const day=iso=>new Date(iso+'T12:00:00');
-  const shortDate=iso=>{
+  const shortDate=(iso,approximate)=>{
     const time=el('time');
+    if(approximate){time.dateTime=iso.slice(0,4);time.append(iso.slice(0,4));return time;}
     time.dateTime=iso;
     time.append(el('b','',day(iso).getDate()),day(iso).toLocaleDateString('pt-BR',{month:'short'}).replace('.',''));
     return time;
@@ -359,7 +363,7 @@
   // Os registros chegam do mais recente para o mais antigo.
   function overview(records){
     const today=window.CareData.today();
-    const agenda=records.filter(r=>['exam','consultation','surgery'].includes(r.type) && r.date>=today && (r.status==='pending' || r.date>today) && r.status!=='finished')
+    const agenda=records.filter(r=>['exam','consultation','surgery','vaccine'].includes(r.type) && r.date>=today && (r.status==='pending' || r.date>today) && r.status!=='finished')
       .sort((a,b)=>a.date.localeCompare(b.date));
     const next=agenda[0];
     const reviews=records.filter(r=>r.type==='exam').flatMap(record=>record.attachments.filter(needsPatientReview).map(file=>({record,file})))
@@ -398,7 +402,7 @@
     const list=el('ul');
     for(const {record,file} of todo.slice(0,3)){
       const item=el('li'), link=recordLink(record,file);
-      link.append(badge(file?'file':record.type),textBlock(file?.name||record.title,file?(file.review?.identity==='mismatch'?'O nome no arquivo é de outra pessoa.':file.review?.data==='unreadable'?'Não conseguimos ler o arquivo. Confira o original.':'Confira se este documento é seu.'):'Pendente desde '+dated(record.date)),el('span','home-go',file?'Revisar':'Abrir'));
+      link.append(badge(file?'file':record.type),textBlock(file?.name||record.title,file?(file.review?.identity==='mismatch'?'O nome no arquivo é de outra pessoa.':file.review?.data==='unreadable'?'Não conseguimos ler o arquivo. Confira o original.':'Confira se este documento é seu.'):'Pendente desde '+dateOf(record)),el('span','home-go',file?'Revisar':'Abrir'));
       item.append(link);list.append(item);
     }
     card.append(list);
@@ -413,7 +417,7 @@
     const list=el('ul','home-line');
     for(const record of recent){
       const item=el('li'), link=recordLink(record), files=record.attachments.length;
-      link.append(badge(record.type),textBlock(record.title,[types[record.type]?.[0],statuses[record.status],files?files+(files===1?' anexo':' anexos'):''].filter(Boolean).join(' · ')),shortDate(record.date));
+      link.append(badge(record.type),textBlock(record.title,[types[record.type]?.[0],statuses[record.status],files?files+(files===1?' anexo':' anexos'):''].filter(Boolean).join(' · ')),shortDate(record.date,record.approximate));
       item.append(link);list.append(item);
     }
     card.append(list);

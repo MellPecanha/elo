@@ -110,6 +110,8 @@
 .cl-form-main,.cl-form-files{display:grid;gap:22px;padding:clamp(18px,2.4vw,30px);border:1px solid var(--line);border-radius:24px;background:var(--paper)}
 .cl-form-files{gap:14px}.cl-form-files h2{font-size:19px;letter-spacing:-.025em}
 .cl-form-main>label,.cl-fields-row label{display:grid;gap:8px;min-width:0;font-size:15px;font-weight:600}.clinic .cl-form label small{font-size:14px}
+.cl-fields-row{align-items:start}.cl-when{display:grid;gap:10px;align-content:start}.clinic .cl-form .cl-approximate{display:flex;align-items:center;gap:10px;min-height:28px;font-weight:500;cursor:pointer}.clinic .cl-approximate input{width:20px;min-height:20px;height:20px;padding:0;flex:none;accent-color:var(--pine)}
+.clinic .cl-row b.year{font-size:19px}.clinic .cl-row b.year+*{font-size:12px}
 .clinic .cl-fields-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .cl-types{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;min-width:0;margin:0;padding:0;border:0}.cl-types legend{margin-bottom:12px;padding:0;font-size:15px;font-weight:600}
 .cl-types label{position:relative}.cl-types input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
@@ -134,3 +136,9 @@
 }
 @media(max-width:400px){.cl-tools{flex-wrap:wrap}.cl-situation{width:100%}.clinic .cl-situation select{width:100%}.clinic .cl-fields-row{grid-template-columns:minmax(0,1fr)}.cl-types span{gap:7px;padding-inline:10px;font-size:14px}}
 @media(prefers-reduced-motion:no-preference){.clinic .cl-detail:not([hidden]){animation:view-in .3s ease-out}.cl-types span,.cl-drop,.cl-chips button{transition:background .2s,border-color .2s}}
+
+/* Seta do Elo no lugar do triângulo do navegador. */
+:is(.cl-transcript,.auth-demo-files)>summary,.cl-review details>summary{list-style:none;cursor:pointer}
+:is(.cl-transcript,.auth-demo-files)>summary::-webkit-details-marker,.cl-review details>summary::-webkit-details-marker{display:none}
+:is(.cl-transcript,.auth-demo-files)>summary::before,.cl-review details>summary::before{content:"";display:inline-block;width:7px;height:7px;margin:0 10px 2px 2px;border:solid currentColor;border-width:0 2px 2px 0;rotate:-45deg}
+:is(.cl-transcript,.auth-demo-files)[open]>summary::before,.cl-review details[open]>summary::before{rotate:45deg}
