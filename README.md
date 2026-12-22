@@ -1,8 +1,16 @@
 # Elo
 
-Aplicação local de hábitos e prontuários individuais. Cada paciente possui conta própria, registros clínicos, documentos e um assistente que cita suas fontes.
+Projeto individual para o **Hackathon Tech Girls**, com o tema **Saúde Pública**.
 
-## Abrir a área de pacientes
+Qual foi a data da minha cirurgia? Onde está o último hemograma? Quando os documentos ficam espalhados entre papéis, mensagens e portais de laboratórios, a pessoa precisa reconstruir parte da sua história a cada atendimento.
+
+O Elo reúne exames, vacinas, medicamentos e outros registros em uma linha do tempo que acompanha a pessoa de uma consulta à outra. Antes de ir à UBS ou a outro serviço de saúde, ela pode localizar o que precisa e escolher quais documentos mostrar à equipe. Isso pode poupar tempo e evitar a repetição de um exame quando o profissional avalia que o resultado anterior é suficiente.
+
+**[Experimentar o Elo com dados fictícios](https://elo.mellpecanha.tech/app?demo=1)**. Clique em **Entrar**, pergunte **“Resuma meu último exame”** e abra a fonte indicada para conferir o trecho do laudo. Use apenas o perfil e os documentos fictícios na demonstração. A interpretação clínica cabe ao profissional de saúde.
+
+A versão publicada na HostGator usa HTML, CSS e JavaScript na interface, PHP 8.3 na API e MySQL para os dados. O [guia da versão PHP](php/README.md) explica como executar essa versão e montar o pacote de hospedagem.
+
+## Executar a versão local em Node.js
 
 No macOS, abra **Abrir Elo.command**. O inicializador abre o navegador e mantém o servidor em uma janela de terminal. Requer Node.js 22.13 ou superior. Para iniciar pelo terminal:
 
